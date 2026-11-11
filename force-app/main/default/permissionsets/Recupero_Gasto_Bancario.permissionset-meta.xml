@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Lectura del Recupero de Gastos Bancarios en ítems DUP y AUD (SE-317).</description>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Aplicacion_Item_DUP__c.Recupero_Gasto_Bancario__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Aplicacion_Item_de_AUD__c.Recupero_Gasto_Bancario__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>Recupero Gasto Bancario</label>
+</PermissionSet>

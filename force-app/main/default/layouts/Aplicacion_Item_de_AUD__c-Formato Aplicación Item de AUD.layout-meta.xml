@@ -116,6 +116,10 @@
                 <field>Pagos_Recibidos_BRUTO__c</field>
             </layoutItems>
             <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Recupero_Gasto_Bancario__c</field>
+            </layoutItems>
+            <layoutItems>
                 <emptySpace>true</emptySpace>
             </layoutItems>
             <layoutItems>
