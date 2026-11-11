@@ -6112,6 +6112,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>ERPvs__Comprobante_Compra__c.Campana_Agricola__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>ERPvs__Comprobante_Compra__c.Circuito_de_Compras__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -6123,6 +6128,11 @@
     <fieldPermissions>
         <editable>false</editable>
         <field>ERPvs__Comprobante_Compra__c.Comprobante__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>ERPvs__Comprobante_Compra__c.Cultivo__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
