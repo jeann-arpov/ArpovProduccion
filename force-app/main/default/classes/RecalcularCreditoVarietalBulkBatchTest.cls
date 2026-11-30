@@ -97,6 +97,21 @@ private class RecalcularCreditoVarietalBulkBatchTest {
       detalle.Saldo_Variedad__c,
       'El saldo debe ser 20 (crédito 20 + débito 0)'
     );
+
+    Cuenta_Granaria__c cgAfter = [
+      SELECT Saldo_Cuenta__c
+      FROM Cuenta_Granaria__c
+      WHERE
+        Productor__c = :productor.Id
+        AND Cultivo__c = :cultivo.Id
+        AND Campania__c = :campaniaReal
+      LIMIT 1
+    ];
+    System.assertEquals(
+      20,
+      cgAfter.Saldo_Cuenta__c,
+      'El saldo de cuenta debe ser el crédito total (20)'
+    );
   }
 
   /**

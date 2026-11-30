@@ -3,8 +3,8 @@
  *
  * Solo recalcula la acreditación (crédito): suma las Toneladas de crédito
  * (Compra SF / Compra HT) y escribe Credito_Variedad__c en Detalle_Variedad_CG__c.
- * El saldo por variedad queda igual al crédito (sin débito). Saldo_Cuenta__c lo
- * maneja el credit/debit service por evento. Recomendado para volúmenes altos.
+ * El saldo por variedad queda igual al crédito (sin débito) y Saldo_Cuenta__c
+ * queda como la suma del crédito de sus sub-cuentas. Recomendado para volúmenes altos.
  */
 public with sharing class RecalcularCreditoVarietalBulkBatch implements Database.Batchable<SObject>, Database.Stateful {
   private static final String ORIGEN_COMPRA_SF = 'Compra SF';
@@ -43,8 +43,8 @@ public with sharing class RecalcularCreditoVarietalBulkBatch implements Database
   /**
    * Recalcula el crédito de todas las cuentas del scope en bloque:
    * crédito por variedad, persistencia de Credito_Variedad__c y Saldo_Variedad__c
-   * (= crédito) en Detalle_Variedad_CG__c y vínculo de HT de crédito a su Detalle.
-   * No recalcula débito ni Saldo_Cuenta__c.
+   * (= crédito) en Detalle_Variedad_CG__c, Saldo_Cuenta__c (= crédito total) y
+   * vínculo de HT de crédito a su Detalle. No recalcula débito.
    */
   public void execute(
     Database.BatchableContext bc,
@@ -171,6 +171,29 @@ public with sharing class RecalcularCreditoVarietalBulkBatch implements Database
     }
     if (!aResetear.isEmpty()) {
       Database.update(aResetear, false);
+    }
+
+    // Saldo de cuenta = crédito total de sus sub-cuentas (sin débito).
+    Map<Id, Decimal> creditoPorCg = new Map<Id, Decimal>();
+    for (String clave : creditoPorClave.keySet()) {
+      Id cgId = clave.split('\\|')[0];
+      creditoPorCg.put(
+        cgId,
+        (creditoPorCg.get(cgId) != null ? creditoPorCg.get(cgId) : 0) +
+        creditoPorClave.get(clave)
+      );
+    }
+    List<Cuenta_Granaria__c> cgsAActualizar = new List<Cuenta_Granaria__c>();
+    for (Id cgId : cgIds) {
+      Decimal credito = creditoPorCg.get(cgId) != null
+        ? creditoPorCg.get(cgId)
+        : 0;
+      cgsAActualizar.add(
+        new Cuenta_Granaria__c(Id = cgId, Saldo_Cuenta__c = credito)
+      );
+    }
+    if (!cgsAActualizar.isEmpty()) {
+      Database.update(cgsAActualizar, false);
     }
 
     // Vincular HT de crédito a su Detalle (para la related list).
