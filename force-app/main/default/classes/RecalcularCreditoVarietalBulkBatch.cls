@@ -12,9 +12,11 @@ public with sharing class RecalcularCreditoVarietalBulkBatch implements Database
   private static final String ORIGEN_ESCANER = 'Escáner varietal';
   private static final String ORIGEN_CESION = 'Cesión HT';
   private static final String ORIGEN_BOLSATECH = 'BolsaTech';
+  private static final String ORIGEN_COMPRA_SF = 'Compra SF';
+  private static final String ORIGEN_COMPRA_HT = 'Compra HT';
   private static final Set<String> ORIGENES_CREDITO = new Set<String>{
-    'Compra SF',
-    'Compra HT'
+    ORIGEN_COMPRA_SF,
+    ORIGEN_COMPRA_HT
   };
   private static final Set<String> ETAPAS_VARIETALES = new Set<String>{
     'Cobrada',
@@ -75,13 +77,17 @@ public with sharing class RecalcularCreditoVarietalBulkBatch implements Database
         Campania__c,
         Variedad__c,
         Cantidad_con_Signo__c,
-        Etapa__c
+        Etapa__c,
+        Origen__c
       FROM Tonelada__c
       WHERE
         Productor__c IN :productorIds
         AND Cultivo__c IN :cultivoIds
         AND Origen__c IN :ORIGENES_CREDITO
-        AND Etapa__c IN :ETAPAS_VARIETALES
+        AND ((Origen__c = :ORIGEN_COMPRA_SF
+        AND Etapa__c != 'Pendiente')
+        OR (Origen__c = :ORIGEN_COMPRA_HT
+        AND Etapa__c IN :ETAPAS_VARIETALES))
         AND Variedad__c != NULL
     ]) {
       Id cgId = cgIdPorClave.get(
