@@ -11,6 +11,7 @@
 public with sharing class RecalcularCreditoVarietalBulkBatch implements Database.Batchable<SObject>, Database.Stateful {
   private static final String ORIGEN_ESCANER = 'Escáner varietal';
   private static final String ORIGEN_CESION = 'Cesión HT';
+  private static final String ORIGEN_BOLSATECH = 'BolsaTech';
   private static final Set<String> ORIGENES_CREDITO = new Set<String>{
     'Compra SF',
     'Compra HT'
@@ -111,7 +112,8 @@ public with sharing class RecalcularCreditoVarietalBulkBatch implements Database
         AND Fecha_Inicio__c <= TODAY
         AND Etapa__c != 'Pendiente'
         AND (Origen__c = :ORIGEN_ESCANER
-        OR Origen__c = :ORIGEN_CESION)
+        OR Origen__c = :ORIGEN_CESION
+        OR Origen__c = :ORIGEN_BOLSATECH)
         AND Signo__c = -1
     ]) {
       String clave = claveVariedad(tn.Cuenta_Granaria__c, tn.Variedad__c);

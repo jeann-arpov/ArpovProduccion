@@ -33,6 +33,7 @@ public without sharing class CuentaGranariaVarietalCreditoService {
 
   private static final String ORIGEN_ESCANER = 'Escáner varietal';
   private static final String ORIGEN_CESION = 'Cesión HT';
+  private static final String ORIGEN_BOLSATECH = 'BolsaTech';
   private static final Set<String> ORIGENES_CREDITO = new Set<String>{
     'Compra SF',
     'Compra HT'
@@ -551,7 +552,8 @@ public without sharing class CuentaGranariaVarietalCreditoService {
         AND Fecha_Inicio__c <= TODAY
         AND Etapa__c != 'Pendiente'
         AND (Origen__c = :ORIGEN_ESCANER
-        OR Origen__c = :ORIGEN_CESION)
+        OR Origen__c = :ORIGEN_CESION
+        OR Origen__c = :ORIGEN_BOLSATECH)
         AND Signo__c = -1
     ];
     Decimal debito = arDebito.get('total') != null
@@ -588,7 +590,8 @@ public without sharing class CuentaGranariaVarietalCreditoService {
         AND Fecha_Inicio__c <= TODAY
         AND Etapa__c != 'Pendiente'
         AND (Origen__c = :ORIGEN_ESCANER
-        OR Origen__c = :ORIGEN_CESION)
+        OR Origen__c = :ORIGEN_CESION
+        OR Origen__c = :ORIGEN_BOLSATECH)
         AND Signo__c = -1
       GROUP BY Variedad__c
     ]) {
