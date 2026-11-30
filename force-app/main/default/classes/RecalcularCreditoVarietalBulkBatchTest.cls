@@ -175,7 +175,7 @@ private class RecalcularCreditoVarietalBulkBatchTest {
     System.assertEquals(
       0,
       d.Saldo_Variedad__c,
-      'El saldo no se modifica (el débito está desactivado en el batch)'
+      'Saldo = crédito (0); el débito no se considera en el batch'
     );
     System.assertEquals(
       1,
@@ -190,7 +190,7 @@ private class RecalcularCreditoVarietalBulkBatchTest {
 
   /**
    * Verifica (SE-392) que Cancelada por NC y Aplicada no suman crédito, y que el
-   * reseteo solo limpia el crédito (sin tocar el saldo).
+   * reseteo limpia crédito y saldo a 0.
    */
   @isTest
   static void testDevolucionYReseteo() {
@@ -330,9 +330,9 @@ private class RecalcularCreditoVarietalBulkBatchTest {
       'El crédito del detalle sin crédito debe resetearse a 0'
     );
     System.assertEquals(
-      100,
+      0,
       dB.Saldo_Variedad__c,
-      'El saldo no se modifica (el batch no toca el saldo)'
+      'El saldo se resetea a 0 junto con el crédito'
     );
 
     Integer countA = [

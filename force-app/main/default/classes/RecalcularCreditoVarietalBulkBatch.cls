@@ -3,9 +3,8 @@
  *
  * Solo recalcula la acreditación (crédito): suma las Toneladas de crédito
  * (Compra SF / Compra HT) y escribe Credito_Variedad__c en Detalle_Variedad_CG__c.
- * No toca el débito ni el saldo (Saldo_Variedad__c / Saldo_Cuenta__c), que son
- * manejados por CuentaGranariaVarietalDebitService y el credit service por evento.
- * Recomendado para volúmenes altos de datos.
+ * El saldo por variedad queda igual al crédito (sin débito). Saldo_Cuenta__c lo
+ * maneja el credit/debit service por evento. Recomendado para volúmenes altos.
  */
 public with sharing class RecalcularCreditoVarietalBulkBatch implements Database.Batchable<SObject>, Database.Stateful {
   private static final String ORIGEN_COMPRA_SF = 'Compra SF';
@@ -43,9 +42,9 @@ public with sharing class RecalcularCreditoVarietalBulkBatch implements Database
 
   /**
    * Recalcula el crédito de todas las cuentas del scope en bloque:
-   * crédito por variedad, persistencia de Credito_Variedad__c en
-   * Detalle_Variedad_CG__c y vínculo de HT de crédito a su Detalle.
-   * No recalcula débito ni saldo.
+   * crédito por variedad, persistencia de Credito_Variedad__c y Saldo_Variedad__c
+   * (= crédito) en Detalle_Variedad_CG__c y vínculo de HT de crédito a su Detalle.
+   * No recalcula débito ni Saldo_Cuenta__c.
    */
   public void execute(
     Database.BatchableContext bc,
@@ -134,7 +133,8 @@ public with sharing class RecalcularCreditoVarietalBulkBatch implements Database
         aActualizar.add(
           new Detalle_Variedad_CG__c(
             Id = detallePorClave.get(clave).Id,
-            Credito_Variedad__c = credito
+            Credito_Variedad__c = credito,
+            Saldo_Variedad__c = credito
           )
         );
       } else {
@@ -156,14 +156,15 @@ public with sharing class RecalcularCreditoVarietalBulkBatch implements Database
       Database.insert(aCrear, false);
     }
 
-    // Resetear detalles que ya no tienen crédito (solo el crédito, sin tocar saldo).
+    // Resetear detalles que ya no tienen crédito (crédito y saldo a 0).
     List<Detalle_Variedad_CG__c> aResetear = new List<Detalle_Variedad_CG__c>();
     for (String clave : detallePorClave.keySet()) {
       if (!clavesVariedades.contains(clave)) {
         aResetear.add(
           new Detalle_Variedad_CG__c(
             Id = detallePorClave.get(clave).Id,
-            Credito_Variedad__c = 0
+            Credito_Variedad__c = 0,
+            Saldo_Variedad__c = 0
           )
         );
       }
