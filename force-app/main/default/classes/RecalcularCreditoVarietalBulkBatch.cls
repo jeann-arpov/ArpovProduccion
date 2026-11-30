@@ -19,8 +19,7 @@ public with sharing class RecalcularCreditoVarietalBulkBatch implements Database
     'Cobrada',
     'Acreditada',
     'Reacreditada',
-    'Recibida',
-    'Cedida'
+    'Recibida'
   };
 
   private Integer cuentasProcesadas = 0;

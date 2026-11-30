@@ -44,8 +44,7 @@ public without sharing class CuentaGranariaVarietalCreditoService {
     'Cobrada',
     'Acreditada',
     'Reacreditada',
-    'Recibida',
-    'Cedida'
+    'Recibida'
   };
 
   private static Boolean procesandoCreditos = false;

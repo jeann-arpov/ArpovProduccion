@@ -37,8 +37,8 @@ public without sharing class CuentaGranaria {
   };
   private static final Integer CAMPANAS_ANTERIORES_VISIBLES = 2;
   // El portal no usa el crédito guardado de SE-345/SE-410 (Detalle_Variedad_CG__c).
-  // Resumen y detalle salen de Tonelada__c; si la compra cobrada no generó tonelada,
-  // el crédito se completa desde la HT. Solo los tests pueden prender este flag.
+  // Resumen y detalle salen de Tonelada__c. La carga de HT ya pagas (sin tonelada)
+  // no se pinta hasta que se active la lógica. Solo los tests pueden prender este flag.
   @TestVisible
   static Boolean usarCreditoVarietalGuardado = false;
 
@@ -576,15 +576,6 @@ public without sharing class CuentaGranaria {
       }
     }
     ordenarPorFechaDesc(detalle.entregas);
-    if (detalle.creditos.isEmpty()) {
-      agregarCreditosDesdeHt(
-        detalle,
-        productorId,
-        campaniaId,
-        variedadId,
-        bios
-      );
-    }
     // Tarjetas = suma de las filas. Independiente del crédito guardado de SE-410.
     detalle.credito = detalle.totalCreditos;
     detalle.debito = 0;
@@ -718,30 +709,19 @@ public without sharing class CuentaGranaria {
     }
 
     Map<Id, VariedadPortal> porVariedad = new Map<Id, VariedadPortal>();
-    Set<Id> conCompraTonelada = new Set<Id>();
     acumularPorSigno(
       porVariedad,
       Database.query(
         base +
         'AND Cantidad_con_Signo__c >= 0 GROUP BY Variedad__c, Origen__c, Etapa__c'
-      ),
-      conCompraTonelada
+      )
     );
     acumularPorSigno(
       porVariedad,
       Database.query(
         base +
         'AND Cantidad_con_Signo__c < 0 GROUP BY Variedad__c, Origen__c, Etapa__c'
-      ),
-      conCompraTonelada
-    );
-    completarCreditoDesdeHt(
-      porVariedad,
-      productorId,
-      campaniaId,
-      bios,
-      variedadId,
-      conCompraTonelada
+      )
     );
     for (VariedadPortal variedad : porVariedad.values()) {
       variedad.saldo = variedad.credito - variedad.debito;
@@ -960,8 +940,7 @@ public without sharing class CuentaGranaria {
 
   private static void acumularPorSigno(
     Map<Id, VariedadPortal> porVariedad,
-    List<AggregateResult> filas,
-    Set<Id> conCompraTonelada
+    List<AggregateResult> filas
   ) {
     for (AggregateResult fila : filas) {
       Id idVariedad = (Id) fila.get('variedadId');
@@ -982,121 +961,16 @@ public without sharing class CuentaGranaria {
       if (EstadoVarietal.esEntrega(origen)) {
         actual.entregas += toneladas < 0 ? -toneladas : toneladas;
         actual.debito += -toneladas;
-      } else {
-        actual.credito += toneladas;
-        if (origen == 'Cesión HT' && toneladas < 0) {
+      } else if (toneladas < 0) {
+        // Cesión saliente y anulaciones: débito, no acreditado negativo (SE-350 / SE-157).
+        actual.debito += -toneladas;
+        if (origen == 'Cesión HT') {
           actual.tieneCesionSaliente = true;
         }
-        if (
-          (origen == 'Compra HT' ||
-          origen == 'Compra SF') &&
-          toneladas > 0 &&
-          conCompraTonelada != null
-        ) {
-          conCompraTonelada.add(idVariedad);
-        }
+      } else {
+        actual.credito += toneladas;
       }
     }
-  }
-
-  private static final Set<String> ETAPAS_CREDITO_HT = EstadoVarietal.ETAPAS_CREDITO_COMPRA;
-
-  /**
-   * Si la compra cobrada no llegó a Tonelada (B-01 / B-05), el portal igual
-   * muestra el crédito desde la HT. No pisa el cálculo cuando ya hay toneladas.
-   */
-  private static void completarCreditoDesdeHt(
-    Map<Id, VariedadPortal> porVariedad,
-    Id productorId,
-    Id campaniaId,
-    List<String> bios,
-    Id variedadId,
-    Set<Id> conCompraTonelada
-  ) {
-    for (
-      Hectareas_Tecnologicas__c ht : consultarHtsCredito(
-        productorId,
-        campaniaId,
-        bios,
-        variedadId
-      )
-    ) {
-      if (
-        ht.Variedad__c == null ||
-        (conCompraTonelada != null &&
-        conCompraTonelada.contains(ht.Variedad__c))
-      ) {
-        continue;
-      }
-      Decimal toneladas = toneladasDeHt(ht);
-      if (toneladas <= 0) {
-        continue;
-      }
-      VariedadPortal actual = variedadPortal(porVariedad, ht.Variedad__c);
-      actual.credito += toneladas;
-    }
-  }
-
-  private static void agregarCreditosDesdeHt(
-    DetalleVariedad detalle,
-    Id productorId,
-    Id campaniaId,
-    Id variedadId,
-    List<String> bios
-  ) {
-    for (
-      Hectareas_Tecnologicas__c ht : consultarHtsCredito(
-        productorId,
-        campaniaId,
-        bios,
-        variedadId
-      )
-    ) {
-      Decimal toneladas = toneladasDeHt(ht);
-      if (toneladas <= 0) {
-        continue;
-      }
-      Date fecha = ht.CreatedDate != null
-        ? ht.CreatedDate.date()
-        : ht.Fecha_de_la_Transaccion__c;
-      MovimientoPortal credito = movimientoCredito(
-        fecha,
-        ht.Origen__c,
-        toneladas
-      );
-      detalle.creditos.add(credito);
-      detalle.totalCreditos += toneladas;
-    }
-    ordenarPorFechaDesc(detalle.creditos);
-  }
-
-  private static List<Hectareas_Tecnologicas__c> consultarHtsCredito(
-    Id productorId,
-    Id campaniaId,
-    List<String> bios,
-    Id variedadId
-  ) {
-    String consulta =
-      'SELECT Variedad__c, Origen__c, Toneladas__c, Signo__c, CreatedDate, Fecha_de_la_Transaccion__c ' +
-      'FROM Hectareas_Tecnologicas__c ' +
-      'WHERE Productor__c = :productorId AND Campania__c = :campaniaId ' +
-      'AND Cultivo__r.Name = \'TRIGO\' AND Variedad__c != null ' +
-      'AND Origen__c IN (\'Compra HT\', \'Compra SF\') ' +
-      'AND Etapa__c IN :ETAPAS_CREDITO_HT ';
-    if (variedadId != null) {
-      consulta += 'AND Variedad__c = :variedadId ';
-    }
-    if (!bios.isEmpty()) {
-      consulta += 'AND Biotecnologia__c IN :bios ';
-    }
-    consulta += 'ORDER BY CreatedDate DESC, Id DESC';
-    return Database.query(consulta);
-  }
-
-  private static Decimal toneladasDeHt(Hectareas_Tecnologicas__c ht) {
-    Decimal toneladas = ht.Toneladas__c == null ? 0 : ht.Toneladas__c;
-    Decimal signo = ht.Signo__c == null ? 1 : ht.Signo__c;
-    return toneladas * signo;
   }
 
   private static void completarNombres(Map<Id, VariedadPortal> porVariedad) {
