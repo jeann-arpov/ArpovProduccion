@@ -1,6 +1,6 @@
 /**
- * Test del backfill bulkificado (RecalcularCreditoVarietalBulkBatch):
- * 5 HT x 4 t = crédito y saldo de 20 t.
+ * Test del backfill bulkificado de crédito (RecalcularCreditoVarietalBulkBatch):
+ * 5 HT x 4 t = crédito de 20 t (no recalcula débito ni saldo).
  */
 @isTest
 private class RecalcularCreditoVarietalBulkBatchTest {
@@ -100,11 +100,11 @@ private class RecalcularCreditoVarietalBulkBatchTest {
   }
 
   /**
-   * Verifica el débito del escáner varietal y que actualice (no duplique) el
-   * Detalle_Variedad_CG__c existente.
+   * Verifica que el batch NO toca el débito: un escáner varietal existente no
+   * modifica Saldo_Variedad__c ni duplica el Detalle (débito desactivado).
    */
   @isTest
-  static void testDebitoActualizaDetalle() {
+  static void testNoTocaDebito() {
     Test_TestUtils.disableFlows();
 
     Cultivo__c cultivo = Test_TestUtils.crearCultivo('TRIGO', 1, true);
@@ -173,9 +173,9 @@ private class RecalcularCreditoVarietalBulkBatchTest {
       WHERE Id = :detalle.Id
     ];
     System.assertEquals(
-      -13,
+      0,
       d.Saldo_Variedad__c,
-      'Saldo = crédito 0 + débito -13'
+      'El saldo no se modifica (el débito está desactivado en el batch)'
     );
     System.assertEquals(
       1,
@@ -189,8 +189,8 @@ private class RecalcularCreditoVarietalBulkBatchTest {
   }
 
   /**
-   * Verifica (SE-392) que Cancelada por NC y Aplicada no suman crédito, y el
-   * reseteo de un detalle que queda sin crédito ni débito.
+   * Verifica (SE-392) que Cancelada por NC y Aplicada no suman crédito, y que el
+   * reseteo solo limpia el crédito (sin tocar el saldo).
    */
   @isTest
   static void testDevolucionYReseteo() {
@@ -320,14 +320,19 @@ private class RecalcularCreditoVarietalBulkBatchTest {
     Test.stopTest();
 
     Detalle_Variedad_CG__c dB = [
-      SELECT Id, Saldo_Variedad__c
+      SELECT Id, Saldo_Variedad__c, Credito_Variedad__c
       FROM Detalle_Variedad_CG__c
       WHERE Id = :detalleB.Id
     ];
     System.assertEquals(
       0,
+      dB.Credito_Variedad__c,
+      'El crédito del detalle sin crédito debe resetearse a 0'
+    );
+    System.assertEquals(
+      100,
       dB.Saldo_Variedad__c,
-      'El detalle sin crédito ni débito debe resetearse a 0'
+      'El saldo no se modifica (el batch no toca el saldo)'
     );
 
     Integer countA = [
