@@ -65,7 +65,7 @@ public with sharing class CuentaGranariaToneladasController {
       'Fecha_Inicio__c, Etapa__c, CreatedDate ' +
       'FROM Tonelada__c ' +
       'WHERE Cuenta_Granaria__c = :cuentaGranariaId ' +
-      'AND Fecha_Inicio__c <= TODAY ' +
+      'AND (Fecha_Inicio__c = null OR Fecha_Inicio__c <= TODAY) ' +
       'AND Etapa__c != \'Pendiente\' ' +
       'AND Origen__c != \'Balance Anual\' ';
     if (variedadId != null) {
@@ -1157,7 +1157,7 @@ public with sharing class CuentaGranariaToneladasController {
 
   private static List<String> filtrosBase() {
     List<String> filtros = new List<String>{
-      'Fecha_Inicio__c <= TODAY',
+      '(Fecha_Inicio__c = null OR Fecha_Inicio__c <= TODAY)',
       'Etapa__c != \'Pendiente\'',
       'Origen__c != \'Balance Anual\''
     };

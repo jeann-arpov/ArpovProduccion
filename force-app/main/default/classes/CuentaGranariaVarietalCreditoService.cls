@@ -268,6 +268,56 @@ public without sharing class CuentaGranariaVarietalCreditoService {
   }
 
   /**
+   * B-05: al pasar la HT de Pendiente a Cobrada, la tonelada asociada
+   * queda en Pendiente (el flow solo copia la etapa al crear). Sin esa
+   * actualización no se asigna CG ni se crea el Detalle.
+   */
+  public static void sincronizarEtapaTonelada(
+    List<Hectareas_Tecnologicas__c> hts,
+    Map<Id, Hectareas_Tecnologicas__c> anteriores
+  ) {
+    if (hts == null || hts.isEmpty() || anteriores == null) {
+      return;
+    }
+    Map<Id, String> etapaPorTn = new Map<Id, String>();
+    Set<Id> htIdsSinTn = new Set<Id>();
+    Map<Id, String> etapaPorHt = new Map<Id, String>();
+    for (Hectareas_Tecnologicas__c ht : hts) {
+      Hectareas_Tecnologicas__c previa = anteriores.get(ht.Id);
+      if (previa == null || ht.Etapa__c == previa.Etapa__c) {
+        continue;
+      }
+      if (ht.TN_Id__c != null) {
+        etapaPorTn.put(ht.TN_Id__c, ht.Etapa__c);
+      } else {
+        htIdsSinTn.add(ht.Id);
+        etapaPorHt.put(ht.Id, ht.Etapa__c);
+      }
+    }
+    if (!htIdsSinTn.isEmpty()) {
+      for (Tonelada__c tn : [
+        SELECT Id, HT_Id__c
+        FROM Tonelada__c
+        WHERE HT_Id__c IN :htIdsSinTn
+      ]) {
+        if (!etapaPorTn.containsKey(tn.Id)) {
+          etapaPorTn.put(tn.Id, etapaPorHt.get(tn.HT_Id__c));
+        }
+      }
+    }
+    if (etapaPorTn.isEmpty()) {
+      return;
+    }
+    List<Tonelada__c> aActualizar = new List<Tonelada__c>();
+    for (Id tnId : etapaPorTn.keySet()) {
+      aActualizar.add(
+        new Tonelada__c(Id = tnId, Etapa__c = etapaPorTn.get(tnId))
+      );
+    }
+    Database.update(aActualizar, false);
+  }
+
+  /**
    * B-01: si el alta de la HT deja Campaña vacía (compra portal Futura),
    * usa la campaña de la CG varietal que ya tiene el productor.
    */

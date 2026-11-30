@@ -19,8 +19,8 @@ public without sharing class CuentaGranaria {
     private static final Set<String> ESTADOS_PPH = new Set<String>{ 'Adherido', 'Vencido', 'Rectificado' };
     private static final Integer CAMPANAS_ANTERIORES_VISIBLES = 2;
     // El portal no usa el crédito guardado de SE-345/SE-410 (Detalle_Variedad_CG__c).
-    // Resumen y detalle salen de Tonelada__c; si la compra cobrada no generó tonelada,
-    // el crédito se completa desde la HT. Solo los tests pueden prender este flag.
+    // Resumen y detalle salen de Tonelada__c. La carga de HT ya pagas (sin tonelada)
+    // no se pinta hasta que se active la lógica. Solo los tests pueden prender este flag.
     @TestVisible
     static Boolean usarCreditoVarietalGuardado = false;
 
@@ -155,7 +155,7 @@ public without sharing class CuentaGranaria {
                                     WHERE  Productor__c = :productorId
                                     AND    Campania__c IN :campanaIds
                                     AND    Biotecnologia__c IN :values
-                                    AND    Fecha_Inicio__c <= TODAY
+                                    AND    (Fecha_Inicio__c = null OR Fecha_Inicio__c <= TODAY)
                                     AND    Etapa__c != 'Pendiente'
                                     AND    Origen__c != 'Balance Anual'
                                     AND    (Origen__c != 'Compra HT' 
@@ -248,7 +248,7 @@ public without sharing class CuentaGranaria {
                 AND    Cultivo__c = :cultivoId 
                 AND    Campania__c = :campanaId
                 AND    Biotecnologia__c IN :values
-                AND    Fecha_Inicio__c <= TODAY
+                AND    (Fecha_Inicio__c = null OR Fecha_Inicio__c <= TODAY)
                 AND    Etapa__c != 'Pendiente'
                 AND    Origen__c != 'Balance Anual'
 
@@ -387,7 +387,7 @@ public without sharing class CuentaGranaria {
             + 'Mov_BolsaTech__r.CTG__c, Mov_BolsaTech__r.Peso_Neto__c, Mov_BolsaTech__r.Fecha_de_Entrega__c '
             + 'FROM Tonelada__c WHERE Productor__c = :productorId AND Campania__c = :campaniaId '
             + 'AND Variedad__c = :variedadId AND Cultivo__r.Name = \'TRIGO\' '
-            + 'AND Fecha_Inicio__c <= TODAY AND Etapa__c != \'Pendiente\' '
+            + 'AND (Fecha_Inicio__c = null OR Fecha_Inicio__c <= TODAY) AND Etapa__c != \'Pendiente\' '
             + 'AND Origen__c IN (\'Compra SF\', \'Compra HT\', \'Cesión HT\', \'BolsaTech\', \'Escáner varietal\') ';
         if (!bios.isEmpty()) {
             consulta += 'AND Biotecnologia__c IN :bios ';
@@ -425,9 +425,6 @@ public without sharing class CuentaGranaria {
             }
         }
         ordenarPorFechaDesc(detalle.entregas);
-        if (detalle.creditos.isEmpty()) {
-            agregarCreditosDesdeHt(detalle, productorId, campaniaId, variedadId, bios);
-        }
         // Tarjetas = suma de las filas. Independiente del crédito guardado de SE-410.
         detalle.credito = detalle.totalCreditos;
         detalle.debito = 0;
@@ -490,7 +487,7 @@ public without sharing class CuentaGranaria {
             + 'Mov_BolsaTech__r.CTG__c, Mov_BolsaTech__r.Peso_Neto__c '
             + 'FROM Tonelada__c WHERE Productor__c = :productorId AND Campania__c = :campaniaId '
             + 'AND Cultivo__r.Name = \'TRIGO\' AND Variedad__c != null '
-            + 'AND Fecha_Inicio__c <= TODAY AND Etapa__c != \'Pendiente\' '
+            + 'AND (Fecha_Inicio__c = null OR Fecha_Inicio__c <= TODAY) AND Etapa__c != \'Pendiente\' '
             + 'AND Origen__c IN (\'BolsaTech\', \'Escáner varietal\') ';
         if (!bios.isEmpty()) {
             consulta += 'AND Biotecnologia__c IN :bios ';
@@ -522,7 +519,7 @@ public without sharing class CuentaGranaria {
         String base = 'SELECT Variedad__c variedadId, Origen__c origen, Etapa__c etapa, SUM(Cantidad_con_Signo__c) toneladas '
             + 'FROM Tonelada__c WHERE Productor__c = :productorId AND Campania__c = :campaniaId '
             + 'AND Cultivo__r.Name = \'TRIGO\' AND Variedad__c != null '
-            + 'AND Fecha_Inicio__c <= TODAY AND Etapa__c != \'Pendiente\' '
+            + 'AND (Fecha_Inicio__c = null OR Fecha_Inicio__c <= TODAY) AND Etapa__c != \'Pendiente\' '
             + 'AND Origen__c IN (\'Compra SF\', \'Compra HT\', \'Cesión HT\', \'BolsaTech\', \'Escáner varietal\') ';
         if (variedadId != null) {
             base += 'AND Variedad__c = :variedadId ';
@@ -532,18 +529,14 @@ public without sharing class CuentaGranaria {
         }
 
         Map<Id, VariedadPortal> porVariedad = new Map<Id, VariedadPortal>();
-        Set<Id> conCompraTonelada = new Set<Id>();
         acumularPorSigno(
             porVariedad,
-            Database.query(base + 'AND Cantidad_con_Signo__c >= 0 GROUP BY Variedad__c, Origen__c, Etapa__c'),
-            conCompraTonelada
+            Database.query(base + 'AND Cantidad_con_Signo__c >= 0 GROUP BY Variedad__c, Origen__c, Etapa__c')
         );
         acumularPorSigno(
             porVariedad,
-            Database.query(base + 'AND Cantidad_con_Signo__c < 0 GROUP BY Variedad__c, Origen__c, Etapa__c'),
-            conCompraTonelada
+            Database.query(base + 'AND Cantidad_con_Signo__c < 0 GROUP BY Variedad__c, Origen__c, Etapa__c')
         );
-        completarCreditoDesdeHt(porVariedad, productorId, campaniaId, bios, variedadId, conCompraTonelada);
         for (VariedadPortal variedad : porVariedad.values()) {
             variedad.saldo = variedad.credito - variedad.debito;
             variedad.estado = EstadoVarietal.calcularVista(variedad.saldo, variedad.entregas);
@@ -584,7 +577,7 @@ public without sharing class CuentaGranaria {
         String movs = 'SELECT Variedad__c variedadId, Origen__c origen, SUM(Cantidad_con_Signo__c) toneladas '
             + 'FROM Tonelada__c WHERE Productor__c = :productorId AND Campania__c = :campaniaId '
             + 'AND Cultivo__r.Name = \'TRIGO\' AND Variedad__c != null '
-            + 'AND Fecha_Inicio__c <= TODAY AND Etapa__c != \'Pendiente\' '
+            + 'AND (Fecha_Inicio__c = null OR Fecha_Inicio__c <= TODAY) AND Etapa__c != \'Pendiente\' '
             + 'AND Origen__c IN (\'Compra SF\', \'Compra HT\', \'Cesión HT\', \'BolsaTech\', \'Escáner varietal\') ';
         if (variedadId != null) {
             movs += 'AND Variedad__c = :variedadId ';
@@ -657,7 +650,7 @@ public without sharing class CuentaGranaria {
         String consulta = 'SELECT Campania__c campaniaId, Variedad__c variedadId, SUM(Cantidad_con_Signo__c) tn '
             + 'FROM Tonelada__c WHERE Productor__c = :productorId AND Campania__c IN :campaniaIds '
             + 'AND Cultivo__r.Name = \'TRIGO\' AND Variedad__c != null '
-            + 'AND Fecha_Inicio__c <= TODAY AND Etapa__c != \'Pendiente\' '
+            + 'AND (Fecha_Inicio__c = null OR Fecha_Inicio__c <= TODAY) AND Etapa__c != \'Pendiente\' '
             + 'AND Origen__c IN (\'Compra SF\', \'Compra HT\', \'Cesión HT\', \'BolsaTech\', \'Escáner varietal\') '
             + 'AND Cantidad_con_Signo__c < 0 ';
         if (!bios.isEmpty()) {
@@ -735,8 +728,7 @@ public without sharing class CuentaGranaria {
 
     private static void acumularPorSigno(
         Map<Id, VariedadPortal> porVariedad,
-        List<AggregateResult> filas,
-        Set<Id> conCompraTonelada
+        List<AggregateResult> filas
     ) {
         for (AggregateResult fila : filas) {
             Id idVariedad = (Id) fila.get('variedadId');
@@ -763,86 +755,8 @@ public without sharing class CuentaGranaria {
                 }
             } else {
                 actual.credito += toneladas;
-                if ((origen == 'Compra HT' || origen == 'Compra SF') && conCompraTonelada != null) {
-                    conCompraTonelada.add(idVariedad);
-                }
             }
         }
-    }
-
-    private static final Set<String> ETAPAS_CREDITO_HT = EstadoVarietal.ETAPAS_CREDITO_COMPRA;
-
-    /**
-     * Si la compra cobrada no llegó a Tonelada (B-01 / B-05), el portal igual
-     * muestra el crédito desde la HT. No pisa el cálculo cuando ya hay toneladas.
-     */
-    private static void completarCreditoDesdeHt(
-        Map<Id, VariedadPortal> porVariedad,
-        Id productorId,
-        Id campaniaId,
-        List<String> bios,
-        Id variedadId,
-        Set<Id> conCompraTonelada
-    ) {
-        for (Hectareas_Tecnologicas__c ht : consultarHtsCredito(productorId, campaniaId, bios, variedadId)) {
-            if (ht.Variedad__c == null || (conCompraTonelada != null && conCompraTonelada.contains(ht.Variedad__c))) {
-                continue;
-            }
-            Decimal toneladas = toneladasDeHt(ht);
-            if (toneladas <= 0) {
-                continue;
-            }
-            VariedadPortal actual = variedadPortal(porVariedad, ht.Variedad__c);
-            actual.credito += toneladas;
-        }
-    }
-
-    private static void agregarCreditosDesdeHt(
-        DetalleVariedad detalle,
-        Id productorId,
-        Id campaniaId,
-        Id variedadId,
-        List<String> bios
-    ) {
-        for (Hectareas_Tecnologicas__c ht : consultarHtsCredito(productorId, campaniaId, bios, variedadId)) {
-            Decimal toneladas = toneladasDeHt(ht);
-            if (toneladas <= 0) {
-                continue;
-            }
-            Date fecha = ht.CreatedDate != null ? ht.CreatedDate.date() : ht.Fecha_de_la_Transaccion__c;
-            MovimientoPortal credito = movimientoCredito(fecha, ht.Origen__c, toneladas);
-            detalle.creditos.add(credito);
-            detalle.totalCreditos += toneladas;
-        }
-        ordenarPorFechaDesc(detalle.creditos);
-    }
-
-    private static List<Hectareas_Tecnologicas__c> consultarHtsCredito(
-        Id productorId,
-        Id campaniaId,
-        List<String> bios,
-        Id variedadId
-    ) {
-        String consulta = 'SELECT Variedad__c, Origen__c, Toneladas__c, Signo__c, CreatedDate, Fecha_de_la_Transaccion__c '
-            + 'FROM Hectareas_Tecnologicas__c '
-            + 'WHERE Productor__c = :productorId AND Campania__c = :campaniaId '
-            + 'AND Cultivo__r.Name = \'TRIGO\' AND Variedad__c != null '
-            + 'AND Origen__c IN (\'Compra HT\', \'Compra SF\') '
-            + 'AND Etapa__c IN :ETAPAS_CREDITO_HT ';
-        if (variedadId != null) {
-            consulta += 'AND Variedad__c = :variedadId ';
-        }
-        if (!bios.isEmpty()) {
-            consulta += 'AND Biotecnologia__c IN :bios ';
-        }
-        consulta += 'ORDER BY CreatedDate DESC, Id DESC';
-        return Database.query(consulta);
-    }
-
-    private static Decimal toneladasDeHt(Hectareas_Tecnologicas__c ht) {
-        Decimal toneladas = ht.Toneladas__c == null ? 0 : ht.Toneladas__c;
-        Decimal signo = ht.Signo__c == null ? 1 : ht.Signo__c;
-        return toneladas * signo;
     }
 
     private static void completarNombres(Map<Id, VariedadPortal> porVariedad) {
@@ -963,7 +877,7 @@ public without sharing class CuentaGranaria {
     private static Date ultimaEntrega(Id productorId, Id campaniaId, List<String> bios) {
         String consulta = 'SELECT MAX(Fecha_Inicio__c) ultima FROM Tonelada__c '
             + 'WHERE Productor__c = :productorId AND Campania__c = :campaniaId '
-            + 'AND Cultivo__r.Name = \'TRIGO\' AND Fecha_Inicio__c <= TODAY '
+            + 'AND Cultivo__r.Name = \'TRIGO\' AND (Fecha_Inicio__c = null OR Fecha_Inicio__c <= TODAY) '
             + 'AND Etapa__c != \'Pendiente\' AND Origen__c IN (\'BolsaTech\', \'Escáner varietal\') ';
         if (!bios.isEmpty()) {
             consulta += 'AND Biotecnologia__c IN :bios ';

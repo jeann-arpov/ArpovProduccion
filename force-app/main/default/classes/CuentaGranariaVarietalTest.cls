@@ -389,11 +389,16 @@ private class CuentaGranariaVarietalTest {
             campana.Id,
             'RR1/RR2 - BT/Convencional'
         );
-        CuentaGranaria.DetalleVariedad detalle = CuentaGranaria.getDetalleVarietal(
-            campana.Id,
-            tipa.Id,
-            'RR1/RR2 - BT/Convencional'
-        );
+        Boolean sinDetalle = false;
+        try {
+            CuentaGranaria.getDetalleVarietal(
+                campana.Id,
+                tipa.Id,
+                'RR1/RR2 - BT/Convencional'
+            );
+        } catch (AuraHandledException e) {
+            sinDetalle = true;
+        }
         Test.stopTest();
 
         CuentaGranaria.VariedadPortal tipaPortal;
@@ -404,11 +409,12 @@ private class CuentaGranariaVarietalTest {
                 }
             }
         }
-        System.assertNotEquals(null, tipaPortal, 'La variedad aparece aunque no tenga tonelada');
-        System.assertEquals(20, tipaPortal.credito, '5 HT cobradas = 20 t sin pasar por SE-410');
-        System.assertEquals(20, detalle.credito);
-        System.assertEquals(1, detalle.creditos.size());
-        System.assertEquals('Compra de HT', detalle.creditos[0].origen);
+        System.assertEquals(
+            null,
+            tipaPortal,
+            'Sin tonelada no se pinta crédito de HT ya pagas hasta que se active la lógica'
+        );
+        System.assertEquals(true, sinDetalle, 'Sin tonelada el detalle no completa crédito desde la HT');
     }
 
     @isTest
