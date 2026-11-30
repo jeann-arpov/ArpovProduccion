@@ -24,20 +24,27 @@ public with sharing class RecalcularCreditoVarietalBulkBatch implements Database
   private Integer errores = 0;
 
   /**
-   * QueryLocator de cuentas varietales con productor y cultivo.
+   * QueryLocator de cuentas varietales (cultivo configurado, p.ej. TRIGO)
+   * con productor y cultivo.
    */
   public Database.QueryLocator start(Database.BatchableContext bc) {
     String tecnologia = CuentaGranariaVarietalCreditoService.obtenerTecnologiaVarietal();
-    return Database.getQueryLocator(
-      [
-        SELECT Id, Productor__c, Cultivo__c, Campania__c
-        FROM Cuenta_Granaria__c
-        WHERE
-          Tecnologia__c = :tecnologia
-          AND Productor__c != NULL
-          AND Cultivo__c != NULL
-      ]
-    );
+    List<String> nombres = new List<String>();
+    for (
+      String nombre : CuentaGranariaVarietalCreditoService.obtenerCultivosVarietales()
+    ) {
+      nombres.add('\'' + String.escapeSingleQuotes(nombre) + '\'');
+    }
+    String inClausula = nombres.isEmpty() ? '\'\'' : String.join(nombres, ',');
+    String consulta =
+      'SELECT Id, Productor__c, Cultivo__c, Campania__c FROM Cuenta_Granaria__c ' +
+      'WHERE Tecnologia__c = \'' +
+      String.escapeSingleQuotes(tecnologia) +
+      '\' AND Productor__c != NULL AND Cultivo__c != NULL ' +
+      'AND Cultivo__r.Name IN (' +
+      inClausula +
+      ')';
+    return Database.getQueryLocator(consulta);
   }
 
   /**
