@@ -16,6 +16,7 @@
 public with sharing class CuentaGranariaVarietalDebitService {
   private static final String ORIGEN_ESCANER = 'Escáner varietal';
   private static final String ORIGEN_CESION = 'Cesión HT';
+  private static final String ORIGEN_BOLSATECH = 'BolsaTech';
 
   /**
    * Representa una línea del escáner: variedad y porcentaje varietal.
@@ -351,7 +352,8 @@ public with sharing class CuentaGranariaVarietalDebitService {
         AND Fecha_Inicio__c <= TODAY
         AND Etapa__c != 'Pendiente'
         AND (Origen__c = :ORIGEN_ESCANER
-        OR Origen__c = :ORIGEN_CESION)
+        OR Origen__c = :ORIGEN_CESION
+        OR Origen__c = :ORIGEN_BOLSATECH)
         AND Signo__c = -1
       GROUP BY Variedad__c
     ]) {

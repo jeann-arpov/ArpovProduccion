@@ -1,26 +1,23 @@
 /**
- * Batch de backfill del crédito/saldo varietal en forma BULKIFICADA (SE-345).
+ * Batch de backfill del CRÉDITO varietal en forma BULKIFICADA (SE-345).
  *
- * A diferencia de RecalcularCreditoVarietalBatch (que llama al servicio por cada
- * CG), éste procesa el scope con pocas queries: calcula crédito por variedad
- * (desde Toneladas de crédito), débito por variedad (desde Tonelada__c de
- * escáner y cesión), crea/actualiza/resetea Detalle_Variedad_CG__c, recalcula
- * Saldo_Cuenta__c y vincula las HT de crédito a su Detalle. Recomendado para
- * volúmenes altos de datos.
+ * Solo recalcula la acreditación (crédito): suma las Toneladas de crédito
+ * (Compra SF / Compra HT) y escribe Credito_Variedad__c en Detalle_Variedad_CG__c.
+ * El saldo por variedad queda igual al crédito (sin débito) y Saldo_Cuenta__c
+ * queda como la suma del crédito de sus sub-cuentas. Recomendado para volúmenes altos.
  */
 public with sharing class RecalcularCreditoVarietalBulkBatch implements Database.Batchable<SObject>, Database.Stateful {
-  private static final String ORIGEN_ESCANER = 'Escáner varietal';
-  private static final String ORIGEN_CESION = 'Cesión HT';
+  private static final String ORIGEN_COMPRA_SF = 'Compra SF';
+  private static final String ORIGEN_COMPRA_HT = 'Compra HT';
   private static final Set<String> ORIGENES_CREDITO = new Set<String>{
-    'Compra SF',
-    'Compra HT'
+    ORIGEN_COMPRA_SF,
+    ORIGEN_COMPRA_HT
   };
   private static final Set<String> ETAPAS_VARIETALES = new Set<String>{
     'Cobrada',
     'Acreditada',
     'Reacreditada',
-    'Recibida',
-    'Cedida'
+    'Recibida'
   };
 
   private Integer cuentasProcesadas = 0;
@@ -44,9 +41,10 @@ public with sharing class RecalcularCreditoVarietalBulkBatch implements Database
   }
 
   /**
-   * Recalcula crédito/saldo de todas las cuentas del scope en bloque:
-   * crédito por variedad, débito por variedad, persistencia de Detalle_Variedad_CG__c,
-   * Saldo_Cuenta__c de cada CG y vínculo de HT de crédito a su Detalle.
+   * Recalcula el crédito de todas las cuentas del scope en bloque:
+   * crédito por variedad, persistencia de Credito_Variedad__c y Saldo_Variedad__c
+   * (= crédito) en Detalle_Variedad_CG__c, Saldo_Cuenta__c (= crédito total) y
+   * vínculo de HT de crédito a su Detalle. No recalcula débito.
    */
   public void execute(
     Database.BatchableContext bc,
@@ -75,13 +73,17 @@ public with sharing class RecalcularCreditoVarietalBulkBatch implements Database
         Campania__c,
         Variedad__c,
         Cantidad_con_Signo__c,
-        Etapa__c
+        Etapa__c,
+        Origen__c
       FROM Tonelada__c
       WHERE
         Productor__c IN :productorIds
         AND Cultivo__c IN :cultivoIds
         AND Origen__c IN :ORIGENES_CREDITO
-        AND Etapa__c IN :ETAPAS_VARIETALES
+        AND ((Origen__c = :ORIGEN_COMPRA_SF
+        AND Etapa__c != 'Pendiente')
+        OR (Origen__c = :ORIGEN_COMPRA_HT
+        AND Etapa__c IN :ETAPAS_VARIETALES))
         AND Variedad__c != NULL
     ]) {
       Id cgId = cgIdPorClave.get(
@@ -101,31 +103,6 @@ public with sharing class RecalcularCreditoVarietalBulkBatch implements Database
       );
     }
 
-    // Débito por variedad (desde Toneladas de escáner varietal y cesión).
-    Map<String, Decimal> debitoPorClave = new Map<String, Decimal>();
-    for (Tonelada__c tn : [
-      SELECT Cuenta_Granaria__c, Variedad__c, Cantidad_con_Signo__c
-      FROM Tonelada__c
-      WHERE
-        Cuenta_Granaria__c IN :cgIds
-        AND Variedad__c != NULL
-        AND Fecha_Inicio__c <= TODAY
-        AND Etapa__c != 'Pendiente'
-        AND (Origen__c = :ORIGEN_ESCANER
-        OR Origen__c = :ORIGEN_CESION)
-        AND Signo__c = -1
-    ]) {
-      String clave = claveVariedad(tn.Cuenta_Granaria__c, tn.Variedad__c);
-      Decimal total = tn.Cantidad_con_Signo__c != null
-        ? tn.Cantidad_con_Signo__c
-        : 0;
-      debitoPorClave.put(
-        clave,
-        (debitoPorClave.get(clave) != null ? debitoPorClave.get(clave) : 0) +
-        total
-      );
-    }
-
     // Detalles existentes.
     Map<String, Detalle_Variedad_CG__c> detallePorClave = new Map<String, Detalle_Variedad_CG__c>();
     for (Detalle_Variedad_CG__c sc : [
@@ -141,7 +118,6 @@ public with sharing class RecalcularCreditoVarietalBulkBatch implements Database
 
     Set<String> clavesVariedades = new Set<String>();
     clavesVariedades.addAll(creditoPorClave.keySet());
-    clavesVariedades.addAll(debitoPorClave.keySet());
 
     List<Detalle_Variedad_CG__c> aActualizar = new List<Detalle_Variedad_CG__c>();
     List<Detalle_Variedad_CG__c> aCrear = new List<Detalle_Variedad_CG__c>();
@@ -152,17 +128,13 @@ public with sharing class RecalcularCreditoVarietalBulkBatch implements Database
       Decimal credito = creditoPorClave.get(clave) != null
         ? creditoPorClave.get(clave)
         : 0;
-      Decimal debito = debitoPorClave.get(clave) != null
-        ? debitoPorClave.get(clave)
-        : 0;
-      Decimal saldo = credito + debito;
 
       if (detallePorClave.containsKey(clave)) {
         aActualizar.add(
           new Detalle_Variedad_CG__c(
             Id = detallePorClave.get(clave).Id,
             Credito_Variedad__c = credito,
-            Saldo_Variedad__c = saldo
+            Saldo_Variedad__c = credito
           )
         );
       } else {
@@ -172,7 +144,7 @@ public with sharing class RecalcularCreditoVarietalBulkBatch implements Database
             Cuenta_Granaria__c = cgId,
             Variedad__c = variedadId,
             Credito_Variedad__c = credito,
-            Saldo_Variedad__c = saldo
+            Saldo_Variedad__c = credito
           )
         );
       }
@@ -184,7 +156,7 @@ public with sharing class RecalcularCreditoVarietalBulkBatch implements Database
       Database.insert(aCrear, false);
     }
 
-    // Resetear detalles que ya no tienen crédito ni débito.
+    // Resetear detalles que ya no tienen crédito (crédito y saldo a 0).
     List<Detalle_Variedad_CG__c> aResetear = new List<Detalle_Variedad_CG__c>();
     for (String clave : detallePorClave.keySet()) {
       if (!clavesVariedades.contains(clave)) {
@@ -201,9 +173,8 @@ public with sharing class RecalcularCreditoVarietalBulkBatch implements Database
       Database.update(aResetear, false);
     }
 
-    // Saldo de cada CG = crédito total + débito total.
+    // Saldo de cuenta = crédito total de sus sub-cuentas (sin débito).
     Map<Id, Decimal> creditoPorCg = new Map<Id, Decimal>();
-    Map<Id, Decimal> debitoPorCg = new Map<Id, Decimal>();
     for (String clave : creditoPorClave.keySet()) {
       Id cgId = clave.split('\\|')[0];
       creditoPorCg.put(
@@ -212,24 +183,13 @@ public with sharing class RecalcularCreditoVarietalBulkBatch implements Database
         creditoPorClave.get(clave)
       );
     }
-    for (String clave : debitoPorClave.keySet()) {
-      Id cgId = clave.split('\\|')[0];
-      debitoPorCg.put(
-        cgId,
-        (debitoPorCg.get(cgId) != null ? debitoPorCg.get(cgId) : 0) +
-        debitoPorClave.get(clave)
-      );
-    }
     List<Cuenta_Granaria__c> cgsAActualizar = new List<Cuenta_Granaria__c>();
     for (Id cgId : cgIds) {
       Decimal credito = creditoPorCg.get(cgId) != null
         ? creditoPorCg.get(cgId)
         : 0;
-      Decimal debito = debitoPorCg.get(cgId) != null
-        ? debitoPorCg.get(cgId)
-        : 0;
       cgsAActualizar.add(
-        new Cuenta_Granaria__c(Id = cgId, Saldo_Cuenta__c = debito + credito)
+        new Cuenta_Granaria__c(Id = cgId, Saldo_Cuenta__c = credito)
       );
     }
     if (!cgsAActualizar.isEmpty()) {

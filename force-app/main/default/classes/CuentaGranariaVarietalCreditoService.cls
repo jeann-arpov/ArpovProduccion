@@ -33,9 +33,12 @@ public without sharing class CuentaGranariaVarietalCreditoService {
 
   private static final String ORIGEN_ESCANER = 'Escáner varietal';
   private static final String ORIGEN_CESION = 'Cesión HT';
+  private static final String ORIGEN_BOLSATECH = 'BolsaTech';
+  private static final String ORIGEN_COMPRA_SF = 'Compra SF';
+  private static final String ORIGEN_COMPRA_HT = 'Compra HT';
   private static final Set<String> ORIGENES_CREDITO = new Set<String>{
-    'Compra SF',
-    'Compra HT'
+    ORIGEN_COMPRA_SF,
+    ORIGEN_COMPRA_HT
   };
 
   // SE-392 CP-01: el crédito cuenta compras en Cobrada (y equivalentes).
@@ -44,8 +47,7 @@ public without sharing class CuentaGranariaVarietalCreditoService {
     'Cobrada',
     'Acreditada',
     'Reacreditada',
-    'Recibida',
-    'Cedida'
+    'Recibida'
   };
 
   private static Boolean procesandoCreditos = false;
@@ -232,7 +234,10 @@ public without sharing class CuentaGranariaVarietalCreditoService {
         AND Campania__c = :campanaId
         AND Origen__c IN :ORIGENES_CREDITO
         AND Signo__c = 1
-        AND Etapa__c IN :ETAPAS_VARIETALES
+        AND ((Origen__c = :ORIGEN_COMPRA_SF
+        AND Etapa__c != 'Pendiente')
+        OR (Origen__c = :ORIGEN_COMPRA_HT
+        AND Etapa__c IN :ETAPAS_VARIETALES))
         AND Variedad__c != NULL
     ]) {
       Id detalleId = detallePorVariedad.get(ht.Variedad__c);
@@ -253,15 +258,22 @@ public without sharing class CuentaGranariaVarietalCreditoService {
     Set<Id> subCuentaIds = new Set<Id>(detallePorVariedad.values());
     List<Hectareas_Tecnologicas__c> htsADesvincular = new List<Hectareas_Tecnologicas__c>();
     for (Hectareas_Tecnologicas__c ht : [
-      SELECT Id
+      SELECT Id, Origen__c, Etapa__c
       FROM Hectareas_Tecnologicas__c
-      WHERE
-        Detalle_Variedad_CG__c IN :subCuentaIds
-        AND Etapa__c NOT IN :ETAPAS_VARIETALES
+      WHERE Detalle_Variedad_CG__c IN :subCuentaIds
     ]) {
-      htsADesvincular.add(
-        new Hectareas_Tecnologicas__c(Id = ht.Id, Detalle_Variedad_CG__c = null)
-      );
+      Boolean linkable =
+        (ht.Origen__c == ORIGEN_COMPRA_SF && ht.Etapa__c != 'Pendiente') ||
+        (ht.Origen__c == ORIGEN_COMPRA_HT &&
+        ETAPAS_VARIETALES.contains(ht.Etapa__c));
+      if (!linkable) {
+        htsADesvincular.add(
+          new Hectareas_Tecnologicas__c(
+            Id = ht.Id,
+            Detalle_Variedad_CG__c = null
+          )
+        );
+      }
     }
     if (!htsADesvincular.isEmpty()) {
       Database.update(htsADesvincular, false);
@@ -552,7 +564,8 @@ public without sharing class CuentaGranariaVarietalCreditoService {
         AND Fecha_Inicio__c <= TODAY
         AND Etapa__c != 'Pendiente'
         AND (Origen__c = :ORIGEN_ESCANER
-        OR Origen__c = :ORIGEN_CESION)
+        OR Origen__c = :ORIGEN_CESION
+        OR Origen__c = :ORIGEN_BOLSATECH)
         AND Signo__c = -1
     ];
     Decimal debito = arDebito.get('total') != null
@@ -589,7 +602,8 @@ public without sharing class CuentaGranariaVarietalCreditoService {
         AND Fecha_Inicio__c <= TODAY
         AND Etapa__c != 'Pendiente'
         AND (Origen__c = :ORIGEN_ESCANER
-        OR Origen__c = :ORIGEN_CESION)
+        OR Origen__c = :ORIGEN_CESION
+        OR Origen__c = :ORIGEN_BOLSATECH)
         AND Signo__c = -1
       GROUP BY Variedad__c
     ]) {
@@ -629,7 +643,10 @@ public without sharing class CuentaGranariaVarietalCreditoService {
         AND Cultivo__c = :cultivoId
         AND Campania__c = :campanaId
         AND Origen__c IN :ORIGENES_CREDITO
-        AND Etapa__c IN :ETAPAS_VARIETALES
+        AND ((Origen__c = :ORIGEN_COMPRA_SF
+        AND Etapa__c != 'Pendiente')
+        OR (Origen__c = :ORIGEN_COMPRA_HT
+        AND Etapa__c IN :ETAPAS_VARIETALES))
         AND Variedad__c != NULL
       ORDER BY Fecha_de_la_Transaccion__c DESC, CreatedDate DESC
     ]) {
@@ -668,7 +685,10 @@ public without sharing class CuentaGranariaVarietalCreditoService {
         AND Campania__c = :campanaId
         AND Origen__c IN :ORIGENES_CREDITO
         AND Variedad__c != NULL
-        AND Etapa__c IN :ETAPAS_VARIETALES
+        AND ((Origen__c = :ORIGEN_COMPRA_SF
+        AND Etapa__c != 'Pendiente')
+        OR (Origen__c = :ORIGEN_COMPRA_HT
+        AND Etapa__c IN :ETAPAS_VARIETALES))
     ]) {
       Decimal toneladas = tn.Cantidad_con_Signo__c != null
         ? tn.Cantidad_con_Signo__c
