@@ -9,6 +9,7 @@
 public with sharing class RecalcularCreditoVarietalBulkBatch implements Database.Batchable<SObject>, Database.Stateful {
   private static final String ORIGEN_COMPRA_SF = 'Compra SF';
   private static final String ORIGEN_COMPRA_HT = 'Compra HT';
+  private static final String TIPO_COMPRA_FUTURA = 'Futura';
   private static final Set<String> ORIGENES_CREDITO = new Set<String>{
     ORIGEN_COMPRA_SF,
     ORIGEN_COMPRA_HT
@@ -90,7 +91,9 @@ public with sharing class RecalcularCreditoVarietalBulkBatch implements Database
         AND ((Origen__c = :ORIGEN_COMPRA_SF
         AND Etapa__c != 'Pendiente')
         OR (Origen__c = :ORIGEN_COMPRA_HT
-        AND Etapa__c IN :ETAPAS_VARIETALES))
+        AND Etapa__c IN :ETAPAS_VARIETALES
+        AND (HT_Id__r.Linea_de_Compra_HT__r.Tipo_de_Compra__c != :TIPO_COMPRA_FUTURA
+        OR Fecha_Inicio__c <= TODAY)))
         AND Variedad__c != NULL
     ]) {
       Id cgId = cgIdPorClave.get(

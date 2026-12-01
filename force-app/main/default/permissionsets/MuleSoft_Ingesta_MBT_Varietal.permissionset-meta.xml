@@ -150,4 +150,9 @@
         <field>Ingesta_MBT__c.Resultado__c</field>
         <readable>true</readable>
     </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Ingesta_MBT__c.Duplicados__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
 </PermissionSet>

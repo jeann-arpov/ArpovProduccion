@@ -40,6 +40,13 @@ trigger CuentaGranariaVarietalCreditoTrigger on Hectareas_Tecnologicas__c(
     }
   }
 
+  if (Trigger.isUpdate) {
+    CuentaGranariaVarietalCreditoService.sincronizarEtapaTonelada(
+      Trigger.new,
+      Trigger.oldMap
+    );
+  }
+
   Set<String> claves = new Set<String>();
   Set<Id> htsSinCampania = new Set<Id>();
   for (Hectareas_Tecnologicas__c ht : registros) {

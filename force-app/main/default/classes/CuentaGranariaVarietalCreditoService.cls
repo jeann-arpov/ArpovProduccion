@@ -36,6 +36,7 @@ public without sharing class CuentaGranariaVarietalCreditoService {
   private static final String ORIGEN_BOLSATECH = 'BolsaTech';
   private static final String ORIGEN_COMPRA_SF = 'Compra SF';
   private static final String ORIGEN_COMPRA_HT = 'Compra HT';
+  private static final String TIPO_COMPRA_FUTURA = 'Futura';
   private static final Set<String> ORIGENES_CREDITO = new Set<String>{
     ORIGEN_COMPRA_SF,
     ORIGEN_COMPRA_HT
@@ -237,7 +238,9 @@ public without sharing class CuentaGranariaVarietalCreditoService {
         AND ((Origen__c = :ORIGEN_COMPRA_SF
         AND Etapa__c != 'Pendiente')
         OR (Origen__c = :ORIGEN_COMPRA_HT
-        AND Etapa__c IN :ETAPAS_VARIETALES))
+        AND Etapa__c IN :ETAPAS_VARIETALES
+        AND (Linea_de_Compra_HT__r.Tipo_de_Compra__c != :TIPO_COMPRA_FUTURA
+        OR TN_Id__r.Fecha_Inicio__c <= TODAY)))
         AND Variedad__c != NULL
     ]) {
       Id detalleId = detallePorVariedad.get(ht.Variedad__c);
@@ -258,14 +261,21 @@ public without sharing class CuentaGranariaVarietalCreditoService {
     Set<Id> subCuentaIds = new Set<Id>(detallePorVariedad.values());
     List<Hectareas_Tecnologicas__c> htsADesvincular = new List<Hectareas_Tecnologicas__c>();
     for (Hectareas_Tecnologicas__c ht : [
-      SELECT Id, Origen__c, Etapa__c
+      SELECT
+        Id,
+        Origen__c,
+        Etapa__c,
+        Linea_de_Compra_HT__r.Tipo_de_Compra__c,
+        TN_Id__r.Fecha_Inicio__c
       FROM Hectareas_Tecnologicas__c
       WHERE Detalle_Variedad_CG__c IN :subCuentaIds
     ]) {
       Boolean linkable =
         (ht.Origen__c == ORIGEN_COMPRA_SF && ht.Etapa__c != 'Pendiente') ||
         (ht.Origen__c == ORIGEN_COMPRA_HT &&
-        ETAPAS_VARIETALES.contains(ht.Etapa__c));
+        ETAPAS_VARIETALES.contains(ht.Etapa__c) &&
+        (ht.Linea_de_Compra_HT__r.Tipo_de_Compra__c != TIPO_COMPRA_FUTURA ||
+        ht.TN_Id__r.Fecha_Inicio__c <= Date.today()));
       if (!linkable) {
         htsADesvincular.add(
           new Hectareas_Tecnologicas__c(
@@ -278,6 +288,56 @@ public without sharing class CuentaGranariaVarietalCreditoService {
     if (!htsADesvincular.isEmpty()) {
       Database.update(htsADesvincular, false);
     }
+  }
+
+  /**
+   * B-05: al pasar la HT de Pendiente a Cobrada, la tonelada asociada
+   * queda en Pendiente (el flow solo copia la etapa al crear). Sin esa
+   * actualizacion no se asigna CG ni se crea el Detalle.
+   */
+  public static void sincronizarEtapaTonelada(
+    List<Hectareas_Tecnologicas__c> hts,
+    Map<Id, Hectareas_Tecnologicas__c> anteriores
+  ) {
+    if (hts == null || hts.isEmpty() || anteriores == null) {
+      return;
+    }
+    Map<Id, String> etapaPorTn = new Map<Id, String>();
+    Set<Id> htIdsSinTn = new Set<Id>();
+    Map<Id, String> etapaPorHt = new Map<Id, String>();
+    for (Hectareas_Tecnologicas__c ht : hts) {
+      Hectareas_Tecnologicas__c previa = anteriores.get(ht.Id);
+      if (previa == null || ht.Etapa__c == previa.Etapa__c) {
+        continue;
+      }
+      if (ht.TN_Id__c != null) {
+        etapaPorTn.put(ht.TN_Id__c, ht.Etapa__c);
+      } else {
+        htIdsSinTn.add(ht.Id);
+        etapaPorHt.put(ht.Id, ht.Etapa__c);
+      }
+    }
+    if (!htIdsSinTn.isEmpty()) {
+      for (Tonelada__c tn : [
+        SELECT Id, HT_Id__c
+        FROM Tonelada__c
+        WHERE HT_Id__c IN :htIdsSinTn
+      ]) {
+        if (!etapaPorTn.containsKey(tn.Id)) {
+          etapaPorTn.put(tn.Id, etapaPorHt.get(tn.HT_Id__c));
+        }
+      }
+    }
+    if (etapaPorTn.isEmpty()) {
+      return;
+    }
+    List<Tonelada__c> aActualizar = new List<Tonelada__c>();
+    for (Id tnId : etapaPorTn.keySet()) {
+      aActualizar.add(
+        new Tonelada__c(Id = tnId, Etapa__c = etapaPorTn.get(tnId))
+      );
+    }
+    Database.update(aActualizar, false);
   }
 
   /**
@@ -646,7 +706,9 @@ public without sharing class CuentaGranariaVarietalCreditoService {
         AND ((Origen__c = :ORIGEN_COMPRA_SF
         AND Etapa__c != 'Pendiente')
         OR (Origen__c = :ORIGEN_COMPRA_HT
-        AND Etapa__c IN :ETAPAS_VARIETALES))
+        AND Etapa__c IN :ETAPAS_VARIETALES
+        AND (Linea_de_Compra_HT__r.Tipo_de_Compra__c != :TIPO_COMPRA_FUTURA
+        OR TN_Id__r.Fecha_Inicio__c <= TODAY)))
         AND Variedad__c != NULL
       ORDER BY Fecha_de_la_Transaccion__c DESC, CreatedDate DESC
     ]) {
@@ -688,7 +750,9 @@ public without sharing class CuentaGranariaVarietalCreditoService {
         AND ((Origen__c = :ORIGEN_COMPRA_SF
         AND Etapa__c != 'Pendiente')
         OR (Origen__c = :ORIGEN_COMPRA_HT
-        AND Etapa__c IN :ETAPAS_VARIETALES))
+        AND Etapa__c IN :ETAPAS_VARIETALES
+        AND (HT_Id__r.Linea_de_Compra_HT__r.Tipo_de_Compra__c != :TIPO_COMPRA_FUTURA
+        OR Fecha_Inicio__c <= TODAY)))
     ]) {
       Decimal toneladas = tn.Cantidad_con_Signo__c != null
         ? tn.Cantidad_con_Signo__c
