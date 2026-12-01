@@ -1,6 +1,6 @@
 /**
- * Test del backfill bulkificado (RecalcularCreditoVarietalBulkBatch):
- * 5 HT x 4 t = crédito y saldo de 20 t.
+ * Test del backfill bulkificado de crédito (RecalcularCreditoVarietalBulkBatch):
+ * 5 HT x 4 t = crédito de 20 t (no recalcula débito ni saldo).
  */
 @isTest
 private class RecalcularCreditoVarietalBulkBatchTest {
@@ -63,6 +63,20 @@ private class RecalcularCreditoVarietalBulkBatchTest {
         '|RR1/RR2 - BT/Convencional'
     );
 
+    insert new Tonelada__c(
+      Productor__c = productor.Id,
+      Cultivo__c = cultivo.Id,
+      Campania__c = campaniaReal,
+      Variedad__c = variedad.Id,
+      Biotecnologia__c = 'Convencional',
+      Origen__c = 'Compra HT',
+      Cantidad__c = 20,
+      Signo__c = 1,
+      Etapa__c = 'Cobrada',
+      Fecha_Inicio__c = Date.today().addDays(-5),
+      Fecha_Fin__c = Date.today().addDays(300)
+    );
+
     Test.startTest();
     Database.executeBatch(new RecalcularCreditoVarietalBulkBatch(), 50);
     Test.stopTest();
@@ -76,21 +90,36 @@ private class RecalcularCreditoVarietalBulkBatchTest {
     System.assertEquals(
       20,
       detalle.Credito_Variedad__c,
-      'El crédito debe ser 20 (5 HT x 4 t)'
+      'El crédito debe ser 20 (Tonelada de crédito)'
     );
     System.assertEquals(
       20,
       detalle.Saldo_Variedad__c,
       'El saldo debe ser 20 (crédito 20 + débito 0)'
     );
+
+    Cuenta_Granaria__c cgAfter = [
+      SELECT Saldo_Cuenta__c
+      FROM Cuenta_Granaria__c
+      WHERE
+        Productor__c = :productor.Id
+        AND Cultivo__c = :cultivo.Id
+        AND Campania__c = :campaniaReal
+      LIMIT 1
+    ];
+    System.assertEquals(
+      20,
+      cgAfter.Saldo_Cuenta__c,
+      'El saldo de cuenta debe ser el crédito total (20)'
+    );
   }
 
   /**
-   * Verifica el débito del escáner varietal y que actualice (no duplique) el
-   * Detalle_Variedad_CG__c existente.
+   * Verifica que el batch NO toca el débito: un escáner varietal existente no
+   * modifica Saldo_Variedad__c ni duplica el Detalle (débito desactivado).
    */
   @isTest
-  static void testDebitoActualizaDetalle() {
+  static void testNoTocaDebito() {
     Test_TestUtils.disableFlows();
 
     Cultivo__c cultivo = Test_TestUtils.crearCultivo('TRIGO', 1, true);
@@ -159,9 +188,9 @@ private class RecalcularCreditoVarietalBulkBatchTest {
       WHERE Id = :detalle.Id
     ];
     System.assertEquals(
-      -13,
+      0,
       d.Saldo_Variedad__c,
-      'Saldo = crédito 0 + débito -13'
+      'Saldo = crédito (0); el débito no se considera en el batch'
     );
     System.assertEquals(
       1,
@@ -175,8 +204,8 @@ private class RecalcularCreditoVarietalBulkBatchTest {
   }
 
   /**
-   * Verifica la devolución por NC (usa la variedad de la original) y el
-   * reseteo de un detalle que queda sin crédito ni débito.
+   * Verifica (SE-392) que Cancelada por NC y Aplicada no suman crédito, y que el
+   * reseteo limpia crédito y saldo a 0.
    */
   @isTest
   static void testDevolucionYReseteo() {
@@ -261,6 +290,36 @@ private class RecalcularCreditoVarietalBulkBatchTest {
     );
     insert cg;
 
+    insert new List<Tonelada__c>{
+      new Tonelada__c(
+        Productor__c = productor.Id,
+        Cultivo__c = cultivo.Id,
+        Campania__c = campaniaReal,
+        Variedad__c = variedadA.Id,
+        Biotecnologia__c = 'Convencional',
+        Origen__c = 'Compra HT',
+        Cantidad__c = 12,
+        Signo__c = 1,
+        Etapa__c = 'Cancelada por NC',
+        Fecha_Inicio__c = Date.today().addDays(-5),
+        Fecha_Fin__c = Date.today().addDays(300)
+      ),
+      new Tonelada__c(
+        Productor__c = productor.Id,
+        Cultivo__c = cultivo.Id,
+        Campania__c = campaniaReal,
+        Variedad__c = variedadB.Id,
+        Biotecnologia__c = 'Convencional',
+        Origen__c = 'Compra HT',
+        Cantidad__c = 4,
+        Signo__c = -1,
+        Etapa__c = 'Aplicada',
+        HT_Id__c = htAplicada.Id,
+        Fecha_Inicio__c = Date.today().addDays(-5),
+        Fecha_Fin__c = Date.today().addDays(300)
+      )
+    };
+
     // Detalle de variedadB que quedará sin crédito ni débito → se resetea.
     Detalle_Variedad_CG__c detalleB = new Detalle_Variedad_CG__c(
       Cuenta_Granaria__c = cg.Id,
@@ -276,26 +335,30 @@ private class RecalcularCreditoVarietalBulkBatchTest {
     Test.stopTest();
 
     Detalle_Variedad_CG__c dB = [
-      SELECT Id, Saldo_Variedad__c
+      SELECT Id, Saldo_Variedad__c, Credito_Variedad__c
       FROM Detalle_Variedad_CG__c
       WHERE Id = :detalleB.Id
     ];
     System.assertEquals(
       0,
+      dB.Credito_Variedad__c,
+      'El crédito del detalle sin crédito debe resetearse a 0'
+    );
+    System.assertEquals(
+      0,
       dB.Saldo_Variedad__c,
-      'El detalle sin crédito ni débito debe resetearse a 0'
+      'El saldo se resetea a 0 junto con el crédito'
     );
 
-    Detalle_Variedad_CG__c dA = [
-      SELECT Credito_Variedad__c, Saldo_Variedad__c
+    Integer countA = [
+      SELECT COUNT()
       FROM Detalle_Variedad_CG__c
       WHERE Variedad__c = :variedadA.Id
-      LIMIT 1
     ];
     System.assertEquals(
-      8,
-      dA.Credito_Variedad__c,
-      'Crédito variedad A = cancelada 12 - devolución 4 = 8'
+      0,
+      countA,
+      'No debe existir Detalle para variedad A (Cancelada por NC y Aplicada no participan, SE-392)'
     );
   }
 
