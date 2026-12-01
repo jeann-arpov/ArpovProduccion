@@ -40,6 +40,13 @@ trigger CuentaGranariaVarietalCreditoTrigger on Hectareas_Tecnologicas__c(
     }
   }
 
+  if (Trigger.isUpdate) {
+    CuentaGranariaVarietalCreditoService.sincronizarEtapaTonelada(
+      Trigger.new,
+      Trigger.oldMap
+    );
+  }
+
   Set<String> claves = new Set<String>();
   Set<Id> htsSinCampania = new Set<Id>();
   for (Hectareas_Tecnologicas__c ht : registros) {
@@ -50,11 +57,14 @@ trigger CuentaGranariaVarietalCreditoTrigger on Hectareas_Tecnologicas__c(
     ) {
       continue;
     }
-    if (Trigger.isInsert || Trigger.isUpdate || Trigger.isUndelete) {
+    if (
+      Trigger.isInsert ||
+      Trigger.isUpdate ||
+      Trigger.isUndelete
+    ) {
       if (
         ht.Campania__c == null &&
-        (ht.Origen__c == 'Compra HT' ||
-        ht.Origen__c == 'Compra SF') &&
+        (ht.Origen__c == 'Compra HT' || ht.Origen__c == 'Compra SF') &&
         EstadoVarietal.acreditaCompra(ht.Origen__c, ht.Etapa__c)
       ) {
         htsSinCampania.add(ht.Id);

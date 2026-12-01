@@ -20,6 +20,8 @@ private class ReporteVarietalControllerTest {
       Estado__c = 'Activa',
       Cultivo__c = cultivo.Id,
       Fecha_de_Inicio__c = Date.today().addMonths(-2),
+      Fecha_Inicio_SE__c = Date.today().addMonths(-2),
+      Fecha_Fin_SE__c = Date.today().addDays(-1),
       SKEY_CAMPANIA__c = 8800002025L,
       Z9_Clave_Unica__c = 'RV-TRIGO-2025',
       Id_Externo__c = 'RV-TRIGO-2025'
@@ -30,6 +32,8 @@ private class ReporteVarietalControllerTest {
       Estado__c = 'Activa',
       Cultivo__c = cultivo.Id,
       Fecha_de_Inicio__c = Date.today().addYears(-1),
+      Fecha_Inicio_SE__c = Date.today().addYears(-1),
+      Fecha_Fin_SE__c = Date.today().addMonths(-3),
       SKEY_CAMPANIA__c = 8800002024L,
       Z9_Clave_Unica__c = 'RV-TRIGO-2024',
       Id_Externo__c = 'RV-TRIGO-2024'
@@ -133,7 +137,7 @@ private class ReporteVarietalControllerTest {
         cg,
         pequena,
         'Escáner varietal',
-        13,
+        20,
         -1
       ),
       tonelada(
@@ -334,7 +338,7 @@ private class ReporteVarietalControllerTest {
     System.assertEquals(
       'Debe regularizar',
       filas.get('Pequena RV').estado,
-      'Saldo menor a 0 regulariza (umbral 0)'
+      'Saldo −10 t queda bajo el umbral CRM (−4 t)'
     );
     System.assertEquals(
       'Araucaria RV',
@@ -347,8 +351,8 @@ private class ReporteVarietalControllerTest {
       reporte.credito,
       'Crédito por movimiento, igual que la vista de la CG'
     );
-    System.assertEquals(-1303, reporte.debito);
-    System.assertEquals(907, reporte.saldo);
+    System.assertEquals(-1310, reporte.debito);
+    System.assertEquals(900, reporte.saldo);
 
     System.assertEquals(3, soloAlfa.filas.size());
     System.assertEquals(1, soloSinEntregas.filas.size());
@@ -421,7 +425,8 @@ private class ReporteVarietalControllerTest {
       Etapa__c = 'Aplicada',
       Origen__c = origen,
       Variedad__c = variedad.Id,
-      Cuenta_Granaria__c = cg.Id
+      Cuenta_Granaria__c = cg.Id,
+      No_asignar_campa_a__c = true
     );
   }
 }
