@@ -485,6 +485,61 @@ private class CuentaGranariaVarietalTest {
             System.assert(ex.getMessage().contains('campaña'));
         }
         System.assertEquals(true, lanzo);
+
+        Boolean lanzoDetalle = false;
+        try {
+            CuentaGranaria.getDetalleVarietal(null, null, null);
+        } catch (AuraHandledException ex) {
+            lanzoDetalle = true;
+            System.assert(ex.getMessage().contains('variedad'));
+        }
+        System.assertEquals(true, lanzoDetalle);
+
+        Boolean lanzoEntregas = false;
+        try {
+            CuentaGranaria.getEntregasVarietal(null, null);
+        } catch (AuraHandledException ex) {
+            lanzoEntregas = true;
+            System.assert(ex.getMessage().contains('campaña'));
+        }
+        System.assertEquals(true, lanzoEntregas);
+    }
+
+    @isTest
+    static void cubreEntregasDetalleYTecnologiasVacias() {
+        Account productor = [SELECT Id FROM Account WHERE Name = 'productor' ORDER BY CreatedDate DESC LIMIT 1];
+        CrearCompraController.acc = productor;
+        Campana_Agricola__c campana = [SELECT Id FROM Campana_Agricola__c WHERE Z9_Clave_Unica__c = 'CGV-TRIGO-2025' LIMIT 1];
+        Variedad__c araucaria = [SELECT Id FROM Variedad__c WHERE Name = 'Araucaria CGV' LIMIT 1];
+        Variedad__c catalpa = [SELECT Id FROM Variedad__c WHERE Name = 'Catalpa CGV' LIMIT 1];
+        CuentaGranaria.usarCreditoVarietalGuardado = false;
+
+        Test.startTest();
+        CuentaGranaria.ResumenVarietal sinTecno = CuentaGranaria.getResumenVarietal(campana.Id, null);
+        CuentaGranaria.DetalleVariedad entregas = CuentaGranaria.getDetalleVarietal(
+            campana.Id,
+            araucaria.Id,
+            null
+        );
+        List<CuentaGranaria.MovimientoPortal> listaEntregas = CuentaGranaria.getEntregasVarietal(campana.Id, null);
+        Map<Id, CuentaGranaria.RegularizarCampana> regularizar = CuentaGranaria.getRegularizarPorCampana(
+            new List<Id>{ campana.Id },
+            '  /  '
+        );
+        Boolean lanzoVariedadAjena = false;
+        try {
+            CuentaGranaria.getDetalleVarietal(campana.Id, catalpa.Id, 'Enlist E3');
+        } catch (AuraHandledException ex) {
+            lanzoVariedadAjena = ex.getMessage().contains('variedad');
+        }
+        Test.stopTest();
+
+        System.assertNotEquals(null, sinTecno);
+        System.assertNotEquals(0, entregas.entregas.size(), 'Araucaria tiene BolsaTech en el detalle');
+        System.assertNotEquals(null, listaEntregas);
+        System.assertNotEquals(null, regularizar);
+        System.assertEquals(true, lanzoVariedadAjena, 'Bio distinta no encuentra la variedad');
+        System.assertNotEquals(null, CuentaGranaria.getDetalleBT(new List<String>{ campana.Id }));
     }
 
     private static Variedad__c variedad(String nombre, Id obtentorId) {

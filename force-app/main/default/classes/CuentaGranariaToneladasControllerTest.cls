@@ -783,7 +783,8 @@ private class CuentaGranariaToneladasControllerTest {
       Etapa__c = (origen == 'Compra HT' || origen == 'Compra SF') ? 'Cobrada' : 'Aplicada',
       Origen__c = origen,
       Variedad__c = variedadId,
-      Cuenta_Granaria__c = cgId
+      Cuenta_Granaria__c = cgId,
+      No_asignar_campa_a__c = true
     );
   }
 
