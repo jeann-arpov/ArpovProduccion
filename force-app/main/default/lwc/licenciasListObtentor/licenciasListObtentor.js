@@ -13,7 +13,11 @@ import uId from "@salesforce/user/Id";
 import { getRecord } from "lightning/uiRecordApi";
 import CONTACT_ID from "@salesforce/schema/User.ContactId";
 import esUsuarioEspecial from "@salesforce/apex/LicenciasController.esUsuarioEspecial";
-import { buildSglLicenseHref, isModifiedClick } from "c/utils";
+import {
+  buildSglLicenseHref,
+  isModifiedClick,
+  redirectToSglWithToken
+} from "c/utils";
 
 /**
  * Componente LWC para listar y gestionar licencias de obtentores
@@ -622,9 +626,17 @@ export default class LicenciasListObtentor extends NavigationMixin(
     if (isModifiedClick(event)) {
       return;
     }
+    const anchor = event.target?.closest?.("[data-id]") || event.currentTarget;
+    const licenseId = anchor?.dataset?.id;
     event.preventDefault();
-    const licenseId = event.currentTarget.dataset.id;
     console.log("Acción en fila, ID:", licenseId);
+
+    const licenciaSeleccionada = this.licencias.find(
+      (lic) => lic.id === licenseId || lic.Id === licenseId
+    );
+    const licenseCode =
+      licenciaSeleccionada?.name || licenciaSeleccionada?.codigo;
+
     this.isLoading = true;
 
     singleLicenseJWTSigner({
@@ -633,19 +645,12 @@ export default class LicenciasListObtentor extends NavigationMixin(
       licenseId: licenseId
     })
       .then((response) => {
-        this[NavigationMixin.Navigate](
-          {
-            type: "standard__webPage",
-            attributes: {
-              url:
-                this.url +
-                "?token=" +
-                encodeURIComponent(response) +
-                "&url=" +
-                encodeURIComponent(window.location.href)
-            }
-          },
-          true
+        redirectToSglWithToken(
+          this,
+          this.url,
+          response,
+          window.location.href,
+          licenseCode
         );
       })
       .catch((error) => {

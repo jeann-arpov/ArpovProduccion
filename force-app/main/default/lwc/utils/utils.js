@@ -227,14 +227,23 @@ function buildSglLicenseHref(licenseId, returnUrl) {
  * Redirige a SGL por GET con el token cifrado.
  * Misma pestaña: standard__webPage abre URLs externas en ventana nueva.
  */
-function redirectToSglWithToken(navContext, actionUrl, token, returnUrl) {
+function redirectToSglWithToken(
+  navContext,
+  actionUrl,
+  token,
+  returnUrl,
+  licenseCode
+) {
   if (!actionUrl || !token) {
     throw new Error(
       "actionUrl y token son requeridos para redirectToSglWithToken"
     );
   }
+  const base = String(actionUrl).replace(/\/+$/, "");
+  const path = licenseCode ? "/License/" + encodeURIComponent(licenseCode) : "";
   const url =
-    actionUrl +
+    base +
+    path +
     "?token=" +
     encodeURIComponent(token) +
     "&url=" +

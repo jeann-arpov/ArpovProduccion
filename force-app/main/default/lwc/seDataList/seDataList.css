@@ -1,5 +1,8 @@
 :host {
   display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   font-family: "Roboto", Arial, sans-serif;
   color: #1c1c1c;
 }
@@ -146,6 +149,59 @@
 
 .link--secondary {
   margin-right: 16px;
+}
+
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #fff;
+  color: #1c1c1c;
+  border: 1.5px solid #1c1c1c;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-weight: 700;
+  font-size: 13px;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.action-btn:hover {
+  background: #bfff00;
+}
+
+.action-btn:focus-visible {
+  outline: 2px solid #bfff00;
+  outline-offset: 2px;
+}
+
+.dtable.is-hoverable tbody tr:hover {
+  background: #eef1f7;
+}
+
+.dtable.is-fixed {
+  table-layout: fixed;
+}
+
+.dtable.is-fixed th,
+.dtable.is-fixed td {
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+
+.dtable.is-fixed td {
+  font-size: 9px;
+}
+
+.dtable.is-fixed .action-btn__label {
+  display: none;
+}
+
+.dtable.is-fixed .action-btn {
+  padding: 6px;
+  color: #bfff00;
 }
 
 .link:disabled,
@@ -348,5 +404,15 @@ a.lic-code {
 
   .mobile-only {
     display: block;
+  }
+}
+
+@media (max-width: 1400px) {
+  .action-btn__label {
+    display: none;
+  }
+
+  .action-btn {
+    padding: 8px 10px;
   }
 }

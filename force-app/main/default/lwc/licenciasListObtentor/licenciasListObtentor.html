@@ -98,6 +98,19 @@ Incluye funcionalidades de filtrado, búsqueda, paginación y generación de rep
 
     <!-- Tabla de licencias -->
     <table>
+      <colgroup>
+        <col style="width: 7%" />
+        <col style="width: 11%" />
+        <col style="width: 7%" />
+        <col style="width: 13%" />
+        <col style="width: 9%" />
+        <col style="width: 9%" />
+        <col style="width: 8%" />
+        <col style="width: 8%" />
+        <col style="width: 7%" />
+        <col style="width: 11%" />
+        <col style="width: 10%" />
+      </colgroup>
       <thead>
         <tr>
           <th>FECHA</th>
@@ -113,13 +126,14 @@ Incluye funcionalidades de filtrado, búsqueda, paginación y generación de rep
           <!-- NUEVA COLUMNA -->
           <th>ESTADO</th>
           <th>CARTA DE ACEPTACIÓN</th>
+          <th class="col-acciones">Ver detalle</th>
         </tr>
       </thead>
       <tbody>
         <!-- Estado de carga -->
         <template if:true={isLoading}>
           <tr>
-            <td colspan="10" class="cargando-tabla">
+            <td colspan="11" class="cargando-tabla">
               <lightning-spinner
                 alternative-text="Cargando"
                 size="small"
@@ -136,17 +150,7 @@ Incluye funcionalidades de filtrado, búsqueda, paginación y generación de rep
             <template for:each={decoratedLicencias} for:item="l">
               <tr key={l.id}>
                 <td>{l.fecha}</td>
-                <td>
-                  <!-- Enlace para ver detalles de la licencia -->
-                  <a
-                    href={l.sglHref}
-                    class="compra-link"
-                    data-id={l.id}
-                    onclick={handleRowAction}
-                  >
-                    {l.Licencia}
-                  </a>
-                </td>
+                <td>{l.Licencia}</td>
                 <td>{l.cuit}</td>
                 <td>{l.productor}</td>
                 <td>{l.marca}</td>
@@ -158,6 +162,22 @@ Incluye funcionalidades de filtrado, búsqueda, paginación y generación de rep
                 <!-- NUEVA CELDA: Mostrar tipo de firma -->
                 <td>{l.estado}</td>
                 <td>{l.carta}</td>
+                <td class="col-acciones">
+                  <a
+                    href={l.sglHref}
+                    class="btn-ver-licencia"
+                    data-id={l.id}
+                    onclick={handleRowAction}
+                    title="Ver detalle de la licencia"
+                    aria-label="Ver detalle de la licencia"
+                  >
+                    <lightning-icon
+                      icon-name="utility:preview"
+                      size="x-small"
+                      alternative-text=""
+                    ></lightning-icon>
+                  </a>
+                </td>
               </tr>
             </template>
           </template>
@@ -165,7 +185,7 @@ Incluye funcionalidades de filtrado, búsqueda, paginación y generación de rep
           <!-- Mensaje cuando no hay resultados -->
           <template if:true={noHayLicencias}>
             <tr>
-              <td colspan="10" class="sin-datos">
+              <td colspan="11" class="sin-datos">
                 No se encontraron licencias con los filtros aplicados
               </td>
             </tr>

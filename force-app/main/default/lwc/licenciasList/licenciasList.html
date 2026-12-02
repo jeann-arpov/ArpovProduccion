@@ -63,6 +63,17 @@
 
     <!-- Tabla -->
     <table>
+      <colgroup>
+        <col style="width: 9%" />
+        <col style="width: 12%" />
+        <col style="width: 9%" />
+        <col style="width: 19%" />
+        <col style="width: 11%" />
+        <col style="width: 11%" />
+        <col style="width: 11%" />
+        <col style="width: 9%" />
+        <col style="width: 9%" />
+      </colgroup>
       <thead>
         <tr>
           <th>FECHA</th>
@@ -73,29 +84,36 @@
           <th>TECNOLOGIA</th>
           <th>ORIGEN</th>
           <th>ESTADO</th>
+          <th class="col-acciones">Ver detalle</th>
         </tr>
       </thead>
       <tbody>
         <template for:each={decoratedLicencias} for:item="l">
           <tr key={l.id}>
             <td>{l.fecha}</td>
-            <td>
-              <!-- Enlace estilo link -->
-              <a
-                href={l.sglHref}
-                class="name-link"
-                data-id={l.id}
-                onclick={handleRowAction}
-              >
-                {l.name}
-              </a>
-            </td>
+            <td>{l.name}</td>
             <td>{l.cuit}</td>
             <td>{l.productor}</td>
             <td>{l.marca}</td>
             <td>{l.origen}</td>
             <td>{l.tipo}</td>
             <td>{l.estadoVisual}</td>
+            <td class="col-acciones">
+              <a
+                href={l.sglHref}
+                class="btn-ver-licencia"
+                data-id={l.id}
+                onclick={handleRowAction}
+                title="Ver detalle de la licencia"
+                aria-label="Ver detalle de la licencia"
+              >
+                <lightning-icon
+                  icon-name="utility:preview"
+                  size="x-small"
+                  alternative-text=""
+                ></lightning-icon>
+              </a>
+            </td>
           </tr>
         </template>
       </tbody>
