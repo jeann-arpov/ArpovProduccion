@@ -1,6 +1,7 @@
 public class SGL_RedirectController {
   public String jwtToken { get; set; }
   public String targetUrl { get; set; }
+  public String licenseCode { get; set; }
 
   public String userId { get; set; }
   public String contactId { get; set; }
@@ -33,7 +34,7 @@ public class SGL_RedirectController {
     return licParam.url__c;
   }
 
-  public void init() {
+  public PageReference init() {
     String uid = userId;
     String cid = contactId;
     if (String.isBlank(uid) || String.isBlank(cid)) {
@@ -51,6 +52,50 @@ public class SGL_RedirectController {
       }
     }
     jwtToken = singleLicenseJWTSigner(uid, cid, licenseId);
+    if (String.isBlank(jwtToken) || String.isBlank(targetUrl)) {
+      return null;
+    }
+
+    if (String.isNotBlank(licenseId)) {
+      List<Licencia__c> licenses = [
+        SELECT Name
+        FROM Licencia__c
+        WHERE Id = :licenseId
+        LIMIT 1
+      ];
+      if (!licenses.isEmpty()) {
+        licenseCode = licenses[0].Name;
+      }
+    }
+
+    // 302 antes de pintar la comunidad. La pestaña nueva no muestra el portal.
+    String dest =
+      targetUrl +
+      (String.isNotBlank(licenseCode)
+        ? '/License/' + EncodingUtil.urlEncode(licenseCode, 'UTF-8')
+        : '') +
+      '?token=' +
+      EncodingUtil.urlEncode(jwtToken, 'UTF-8');
+    if (isSameHost(returnUrl)) {
+      dest += '&url=' + EncodingUtil.urlEncode(returnUrl, 'UTF-8');
+    }
+    PageReference redirect = new PageReference(dest);
+    redirect.setRedirect(true);
+    return redirect;
+  }
+
+  private Boolean isSameHost(String candidate) {
+    if (String.isBlank(candidate)) {
+      return false;
+    }
+    try {
+      String candidateHost = new URL(candidate).getHost();
+      String requestHost = URL.getCurrentRequestUrl().getHost();
+      return String.isNotBlank(candidateHost) &&
+        candidateHost.equalsIgnoreCase(requestHost);
+    } catch (Exception ex) {
+      return false;
+    }
   }
 
   @AuraEnabled

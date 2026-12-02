@@ -42,7 +42,7 @@
 
     <template if:true={showList}>
       <div class="table-wrap desktop-only">
-        <table class="dtable">
+        <table class={dtableClass}>
           <thead>
             <tr>
               <template for:each={headerCells} for:item="col">
@@ -60,6 +60,7 @@
                         class="link"
                         href={cell.linkHref}
                         data-key={row.key}
+                        title={cell.linkTitle}
                         onclick={handleOpen}
                         >{cell.value}</a
                       >
@@ -70,6 +71,7 @@
                         type="button"
                         data-key={row.key}
                         disabled={row.actionDisabled}
+                        title={cell.linkTitle}
                         onclick={handleOpen}
                       >
                         {cell.value}
@@ -114,15 +116,38 @@
                           {secondaryActionLabel}
                         </button>
                       </template>
-                      <button
-                        class="link"
-                        type="button"
-                        data-key={row.key}
-                        disabled={row.actionDisabled}
-                        onclick={handleOpen}
-                      >
-                        {cell.actionLabel}
-                      </button>
+                      <template if:true={cell.isActionButton}>
+                        <a
+                          class="action-btn"
+                          href={cell.actionHref}
+                          data-key={row.key}
+                          title={cell.actionTitle}
+                          aria-label={cell.actionTitle}
+                          onclick={handleOpen}
+                        >
+                          <template if:true={cell.actionIconName}>
+                            <lightning-icon
+                              icon-name={cell.actionIconName}
+                              size="x-small"
+                              alternative-text=""
+                            ></lightning-icon>
+                          </template>
+                          <span class="action-btn__label"
+                            >{cell.actionLabel}</span
+                          >
+                        </a>
+                      </template>
+                      <template if:false={cell.isActionButton}>
+                        <button
+                          class="link"
+                          type="button"
+                          data-key={row.key}
+                          disabled={row.actionDisabled}
+                          onclick={handleOpen}
+                        >
+                          {cell.actionLabel}
+                        </button>
+                      </template>
                     </template>
                     <template if:true={cell.isActionMessage}>
                       <span class="action-msg">{cell.actionMessage}</span>

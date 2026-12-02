@@ -37,6 +37,18 @@ export default class SeDataList extends LightningElement {
   @api badgeHintField = "";
   /** La columna de acciones toma solo el ancho de sus botones (sin hueco junto a la columna anterior). */
   @api fitActions = false;
+  /** Campo de la fila con una URL real para el botón de acción (vínculo navegable). */
+  @api actionHrefField = "";
+  /** Variante del CTA de acción desktop: "link" (default) | "button" (pill con ícono). */
+  @api actionVariant = "link";
+  /** Nombre del ícono SLDS (utility:preview) mostrado en la variante "button". */
+  @api actionIconName = "";
+  /** Texto para tooltip/aria-label del botón de acción. */
+  @api actionTitle = "";
+  /** Resalta la fila al hacer hover (fondo #eef1f7). */
+  @api rowHover = false;
+  /** Fuerza table-layout: fixed para que la grilla ocupe el 100% sin scroll horizontal. */
+  @api fixedLayout = false;
   /** Rows per page. 0 = show all, no pager (default). */
   @api pageSize = 0;
   @api loading = false;
@@ -100,6 +112,14 @@ export default class SeDataList extends LightningElement {
     }));
   }
 
+  get dtableClass() {
+    return (
+      "dtable" +
+      (this.rowHover ? " is-hoverable" : "") +
+      (this.fixedLayout ? " is-fixed" : "")
+    );
+  }
+
   get items() {
     const records = this.pageRecords;
     const columns = this.columns || [];
@@ -116,6 +136,13 @@ export default class SeDataList extends LightningElement {
       const rowActionLabel = this.actionLabelField
         ? record[this.actionLabelField] || this.actionLabel
         : this.actionLabel;
+      const actionHref = this.actionHrefField
+        ? record[this.actionHrefField] || ""
+        : "";
+      const actionIsButton =
+        this.actionVariant === "button" && Boolean(actionHref);
+      const actionIconName = this.actionIconName || "";
+      const actionTitle = this.actionTitle || rowActionLabel;
       let mobileActionLabel = this.mobileActionLabelField
         ? record[this.mobileActionLabelField] || this.mobileActionLabel
         : this.mobileActionLabel;
@@ -166,6 +193,7 @@ export default class SeDataList extends LightningElement {
               : "";
           const linkHref =
             type === "link" && col.hrefField ? record[col.hrefField] || "" : "";
+          const linkTitle = col.linkTitle ? String(col.linkTitle) : "";
           const isAction = type === "action";
           return {
             key: `${key}-c${index}`,
@@ -173,11 +201,16 @@ export default class SeDataList extends LightningElement {
             isLink: type === "link" && !linkHref,
             isHrefLink: type === "link" && Boolean(linkHref),
             linkHref,
+            linkTitle,
             isMailto: type === "mailto" && Boolean(mailtoHref),
             mailtoHref,
             isBadge: type === "badge",
             isAction: isAction && !showDisabledMessage,
             isActionMessage: isAction && showDisabledMessage,
+            isActionButton: isAction && actionIsButton,
+            actionHref,
+            actionIconName,
+            actionTitle,
             isText: type === "text" && !isAmount && !isStrong && !isAccent,
             isAmount,
             isStrong,
@@ -288,17 +321,19 @@ export default class SeDataList extends LightningElement {
       event.shiftKey ||
       event.altKey ||
       (typeof event.button === "number" && event.button !== 0);
-    if (event.currentTarget.tagName === "A" && modified) {
+    const target = event.target?.closest?.("[data-key]") || event.currentTarget;
+    if (target && target.tagName === "A" && modified) {
       return;
     }
-    if (event.currentTarget.tagName === "A") {
+    if (target && target.tagName === "A") {
       event.preventDefault();
     }
-    this.dispatchRowAction("open", event.currentTarget.dataset.key);
+    this.dispatchRowAction("open", target?.dataset?.key);
   }
 
   handleSecondary(event) {
-    this.dispatchRowAction("secondary", event.currentTarget.dataset.key);
+    const target = event.target?.closest?.("[data-key]") || event.currentTarget;
+    this.dispatchRowAction("secondary", target?.dataset?.key);
   }
 
   dispatchRowAction(action, key) {

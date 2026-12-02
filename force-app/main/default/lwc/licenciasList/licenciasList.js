@@ -17,7 +17,11 @@ import {
   resolveSemilleroLabel,
   buildHtCompraConfirmadaParams
 } from "c/portalGa4Events";
-import { buildSglLicenseHref, isModifiedClick } from "c/utils";
+import {
+  buildSglLicenseHref,
+  isModifiedClick,
+  redirectToSglWithToken
+} from "c/utils";
 
 export default class LicenciasList extends NavigationMixin(LightningElement) {
   iconSearchUrl = `${resourcePortal}/resourcePortal/images/icon-search.svg`;
@@ -332,8 +336,9 @@ export default class LicenciasList extends NavigationMixin(LightningElement) {
     if (isModifiedClick(event)) {
       return;
     }
+    const anchor = event.target?.closest?.("[data-id]") || event.currentTarget;
+    const licenseId = anchor?.dataset?.id;
     event.preventDefault();
-    const licenseId = event.currentTarget.dataset.id;
     console.log("Acción en fila, ID:", licenseId);
 
     // 1. Buscar la licencia seleccionada dentro del arreglo
@@ -357,6 +362,9 @@ export default class LicenciasList extends NavigationMixin(LightningElement) {
       console.warn("No se encontró la licencia con ID:", licenseId);
     }
 
+    const licenseCode =
+      licenciaSeleccionada?.name || licenciaSeleccionada?.codigo;
+
     this.isLoading = true;
 
     singleLicenseJWTSigner({
@@ -365,19 +373,12 @@ export default class LicenciasList extends NavigationMixin(LightningElement) {
       licenseId: licenseId
     })
       .then((response) => {
-        this[NavigationMixin.Navigate](
-          {
-            type: "standard__webPage",
-            attributes: {
-              url:
-                this.url +
-                "?token=" +
-                encodeURIComponent(response) +
-                "&url=" +
-                encodeURIComponent(window.location.href)
-            }
-          },
-          true
+        redirectToSglWithToken(
+          this,
+          this.url,
+          response,
+          window.location.href,
+          licenseCode
         );
       })
       .catch((error) => {

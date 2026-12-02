@@ -198,6 +198,17 @@ public without sharing class CustomJWTSigner {
     String contactId,
     String licenseId
   ) {
+    if (
+      String.isBlank(userId) ||
+      String.isBlank(contactId) ||
+      String.isBlank(licenseId)
+    ) {
+      throw new AuraHandledException(
+        'Parámetros incompletos para firmar licencia. userId/contactId/licenseId requeridos. licenseId=' +
+        licenseId
+      );
+    }
+
     User usr = [
       SELECT Id, Email, ContactId, CUIT__c, Razon_Social__c
       FROM User
@@ -211,11 +222,9 @@ public without sharing class CustomJWTSigner {
     ];
     Account acc = [SELECT Type FROM Account WHERE Id = :ctc.AccountId];
     System.debug('acc:::' + acc);
-    Licencia__c license = [
-      SELECT Id, Name
-      FROM Licencia__c
-      WHERE Id = :licenseId
-    ];
+
+    Licencia__c license = resolveLicense(licenseId);
+
     Map<String, Object> header = new Map<String, Object>();
     header.put('typ', 'JWT');
     header.put('alg', 'HS256');
@@ -244,7 +253,6 @@ public without sharing class CustomJWTSigner {
     String encodedPayload = base64URLencode(
       Blob.valueOf(JSON.serialize(payload))
     );
-    //String encodedPayload = base64URLencode(Blob.valueOf('{"exp":1753158069,"iat":1753154469,"permissions":["read","write","delete"],"roles":["Admin","Editor"],"admin":true,"LicenseCode":"GDM5424G0010317","lastName":"Empresa","firstName":"Adeco Agropecuaria SA","accType":"Productor","razonSocial":"ADECO AGROPECUARIA S.A.","cuit":"30618705672","email":"sfdc.clauacu@gmail.com","sub":"user@example.com"}'));
 
     String unsignedJWT = encodedHeader + '.' + encodedPayload;
 
@@ -258,8 +266,75 @@ public without sharing class CustomJWTSigner {
     return tokenForSgl(signedJWT);
   }
 
+  /**
+   * Resuelve licencia por Id de Salesforce o por código (Name / CodigoLicenciaTexto__c).
+   * Usa SYSTEM_MODE: en Experience Cloud el user mode / sharing del caller
+   * puede devolver 0 filas aunque la lista (another without sharing) sí las vea.
+   */
+  @TestVisible
+  private static Licencia__c resolveLicense(String licenseIdOrCode) {
+    String key = licenseIdOrCode == null ? null : licenseIdOrCode.trim();
+    if (String.isBlank(key)) {
+      throw new AuraHandledException('No se recibió Id/código de licencia');
+    }
+
+    Map<String, Object> binds = new Map<String, Object>();
+    if (key.length() == 15 || key.length() == 18) {
+      try {
+        binds.put('licenseKey', (Id) key);
+        List<Licencia__c> byId = Database.queryWithBinds(
+          'SELECT Id, Name FROM Licencia__c WHERE Id = :licenseKey LIMIT 1',
+          binds,
+          AccessLevel.SYSTEM_MODE
+        );
+        if (!byId.isEmpty()) {
+          return byId[0];
+        }
+      } catch (Exception ignore) {
+        // No es un Id válido: seguir por código.
+      }
+    }
+
+    binds = new Map<String, Object>{ 'licenseKey' => key };
+    List<Licencia__c> byCode = Database.queryWithBinds(
+      'SELECT Id, Name FROM Licencia__c WHERE Name = :licenseKey OR CodigoLicenciaTexto__c = :licenseKey LIMIT 1',
+      binds,
+      AccessLevel.SYSTEM_MODE
+    );
+    if (!byCode.isEmpty()) {
+      return byCode[0];
+    }
+
+    throw new AuraHandledException(
+      'No se encontró la licencia: ' +
+        key +
+        ' (user=' +
+        UserInfo.getUserId() +
+        ')'
+    );
+  }
+
   @AuraEnabled
   public static String singleNewLicenseRequestJWTSigner(
+    String userId,
+    String contactId
+  ) {
+    // Browser / redirect SGL: token cifrado AES.
+    return tokenForSgl(buildNewLicenseRequestJwt(userId, contactId));
+  }
+
+  /**
+   * JWT firmado en claro para callouts Apex (SGL Report API, etc.).
+   * Esa API no descifra AES; espera header.payload.signature.
+   */
+  public static String singleNewLicenseRequestJwtPlain(
+    String userId,
+    String contactId
+  ) {
+    return buildNewLicenseRequestJwt(userId, contactId);
+  }
+
+  private static String buildNewLicenseRequestJwt(
     String userId,
     String contactId
   ) {
@@ -303,18 +378,13 @@ public without sharing class CustomJWTSigner {
     String encodedPayload = base64URLencode(
       Blob.valueOf(JSON.serialize(payload))
     );
-    //String encodedPayload = base64URLencode(Blob.valueOf('{"exp":1753158069,"iat":1753154469,"permissions":["read","write","delete"],"roles":["Admin","Editor"],"admin":true,"LicenseCode":"GDM5424G0010317","lastName":"Empresa","firstName":"Adeco Agropecuaria SA","accType":"Productor","razonSocial":"ADECO AGROPECUARIA S.A.","cuit":"30618705672","email":"sfdc.clauacu@gmail.com","sub":"user@example.com"}'));
 
     String unsignedJWT = encodedHeader + '.' + encodedPayload;
-
     String signature = createHMACSignature(
       unsignedJWT,
       '518C1F10-6106-4E09-9B4A-7FBF245308F9'
     );
-
-    String signedJWT = unsignedJWT + '.' + signature;
-
-    return tokenForSgl(signedJWT);
+    return unsignedJWT + '.' + signature;
   }
 
   public static String runCustomJWTSignerLicencias(

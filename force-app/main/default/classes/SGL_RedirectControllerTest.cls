@@ -128,5 +128,10 @@ private class SGL_RedirectControllerTest {
       ctrl.returnUrl,
       'La URL de regreso debe conservarse para SGL'
     );
+    System.assertEquals(
+      'Test Licencia',
+      ctrl.licenseCode,
+      'El código de licencia debe resolverse para el detalle en SGL'
+    );
   }
 }

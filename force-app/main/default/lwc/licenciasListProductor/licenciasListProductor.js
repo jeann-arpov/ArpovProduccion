@@ -68,7 +68,7 @@ export default class LicenciasListProductor extends NavigationMixin(
 
   columns = [
     { label: "Fecha", fieldName: "fecha" },
-    { label: "Código", fieldName: "name", type: "link", hrefField: "sglHref" },
+    { label: "Código", fieldName: "name" },
     { label: "CUIT", fieldName: "cuit" },
     { label: "Razón social", fieldName: "productor" },
     { label: "Marca", fieldName: "marca" },
@@ -82,7 +82,8 @@ export default class LicenciasListProductor extends NavigationMixin(
     },
     { label: "Comercio", fieldName: "comercio" },
     { label: "Email", fieldName: "emailDisplay", type: "mailto" },
-    { label: "Teléfono", fieldName: "telefonoDisplay" }
+    { label: "Teléfono", fieldName: "telefonoDisplay" },
+    { label: "Ver detalle", fieldName: "acciones", type: "action" }
   ];
 
   mobileFields = [
@@ -586,6 +587,8 @@ export default class LicenciasListProductor extends NavigationMixin(
       );
     }
 
+    const licenseCode = licencia?.name || licencia?.codigo;
+
     console.log("Acción en fila, ID:", licenseId);
     this.isLoading = true;
 
@@ -595,7 +598,13 @@ export default class LicenciasListProductor extends NavigationMixin(
       licenseId
     })
       .then((response) => {
-        redirectToSglWithToken(this, this.url, response, window.location.href);
+        redirectToSglWithToken(
+          this,
+          this.url,
+          response,
+          window.location.href,
+          licenseCode
+        );
       })
       .catch((error) => {
         console.error("Error:", error);
