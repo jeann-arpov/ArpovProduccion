@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Campana__c</fullName>
+    <description>Año corto de la campaña, como lo pasó Luciana: 25, 26 o 27. También acepta 2025.</description>
+    <fieldManageability>SubscriberControlled</fieldManageability>
+    <label>Campaña</label>
+    <length>10</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

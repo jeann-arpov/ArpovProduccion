@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Cultivo__c</fullName>
+    <description>Cultivo de la fila. Vacío en el cierre anual, que aplica a todo SE.</description>
+    <fieldManageability>SubscriberControlled</fieldManageability>
+    <label>Cultivo</label>
+    <length>40</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

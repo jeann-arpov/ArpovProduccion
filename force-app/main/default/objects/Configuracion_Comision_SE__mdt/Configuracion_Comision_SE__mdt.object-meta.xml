@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description
+  >Tabla de prueba de la comisión de Sembrá Evolución por cultivo y campaña (SE-321). No la consulta el flujo que liquida. DUP y AUD quedan afuera.</description>
+    <label>Configuración Comisión SE</label>
+    <pluralLabel>Configuraciones Comisión SE</pluralLabel>
+    <visibility>Public</visibility>
+</CustomObject>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomMetadata
+  xmlns="http://soap.sforce.com/2006/04/metadata"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+>
+    <label>Soja 26</label>
+    <protected>false</protected>
+    <values>
+        <field>Cultivo__c</field>
+        <value xsi:type="xsd:string">Soja</value>
+    </values>
+    <values>
+        <field>Campana__c</field>
+        <value xsi:type="xsd:string">26</value>
+    </values>
+    <values>
+        <field>Tipo__c</field>
+        <value xsi:type="xsd:string">Porcentaje</value>
+    </values>
+    <values>
+        <field>Valor__c</field>
+        <value xsi:type="xsd:double">4</value>
+    </values>
+    <values>
+        <field>Alcance__c</field>
+        <value xsi:type="xsd:string">Por campania</value>
+    </values>
+    <values>
+        <field>Es_Prueba__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+    <values>
+        <field>Vigente__c</field>
+        <value xsi:type="xsd:boolean">true</value>
+    </values>
+    <values>
+        <field>Observacion__c</field>
+        <value xsi:type="xsd:string">Ficticio, solo para probar.</value>
+    </values>
+</CustomMetadata>
