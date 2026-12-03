@@ -6086,6 +6086,16 @@
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
+        <editable>true</editable>
+        <field>ERPvs__Asientos_Contables__c.Campana_Agricola__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>ERPvs__Asientos_Contables__c.Cultivo__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
         <editable>false</editable>
         <field>ERPvs__Comprobante_Compra__c.Aprobado_Analista_Contable__c</field>
         <readable>true</readable>
