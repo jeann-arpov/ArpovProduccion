@@ -32,6 +32,39 @@
   letter-spacing: 0.06em;
   text-transform: uppercase;
   border-bottom: 1px solid #dde2eb;
+  position: relative;
+}
+
+.col-resizer {
+  position: absolute;
+  top: 0;
+  right: -6px;
+  width: 12px;
+  height: 100%;
+  cursor: col-resize;
+  user-select: none;
+  touch-action: none;
+  z-index: 2;
+}
+
+.col-resizer::after {
+  content: "";
+  position: absolute;
+  top: 20%;
+  bottom: 20%;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-50%);
+  background: #d5d5d5;
+}
+
+.col-resizer:hover {
+  background: rgba(0, 112, 210, 0.08);
+}
+
+.col-resizer:hover::after {
+  background: #0070d2;
+  width: 2px;
 }
 
 .dtable td {
@@ -191,6 +224,11 @@
   word-break: break-word;
 }
 
+.dtable.is-fixed .td-action,
+.dtable.is-fixed .th-action {
+  text-align: center;
+}
+
 .dtable.is-fixed td {
   font-size: 9px;
 }
@@ -201,7 +239,17 @@
 
 .dtable.is-fixed .action-btn {
   padding: 6px;
-  color: #bfff00;
+  color: #fff;
+  --slds-c-icon-color-foreground: #fff;
+  --slds-c-icon-color-foreground-default: #fff;
+  background: #bfff00;
+  border: 1.5px solid #bfff00;
+}
+
+.dtable.is-fixed .action-btn:hover {
+  background: #bfff00;
+  --slds-c-icon-color-foreground: #1c1c1c;
+  --slds-c-icon-color-foreground-default: #1c1c1c;
 }
 
 .link:disabled,

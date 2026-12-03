@@ -20,7 +20,9 @@ import {
 import {
   buildSglLicenseHref,
   isModifiedClick,
-  redirectToSglWithToken
+  redirectToSglWithToken,
+  initColumnResize,
+  applySavedColumnWidths
 } from "c/utils";
 
 export default class LicenciasList extends NavigationMixin(LightningElement) {
@@ -420,9 +422,16 @@ export default class LicenciasList extends NavigationMixin(LightningElement) {
       });
   }
 
+  // ========== RESIZE DE COLUMNAS ==========
+
+  handleResizeStart(event) {
+    initColumnResize(this, event, "arpov.colWidths.licenciasList");
+  }
+
   // ========== LIFECYCLE HOOKS ==========
 
   renderedCallback() {
+    applySavedColumnWidths(this, "arpov.colWidths.licenciasList");
     if (
       this.renderFilters &&
       (this.selectedEstado || this.selectedOrigen || this.selectedTipo)

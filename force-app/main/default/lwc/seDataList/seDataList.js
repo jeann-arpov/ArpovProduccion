@@ -1,4 +1,5 @@
 import { LightningElement, api, track } from "lwc";
+import { initColumnResize, applySavedColumnWidths } from "c/utils";
 
 /**
  * Desktop table + mobile cards, with optional built-in pagination.
@@ -49,6 +50,10 @@ export default class SeDataList extends LightningElement {
   @api rowHover = false;
   /** Fuerza table-layout: fixed para que la grilla ocupe el 100% sin scroll horizontal. */
   @api fixedLayout = false;
+  /** Habilita el redimensionado de columnas con arrastre en el header. */
+  @api resizable = false;
+  /** Clave de localStorage para persistir los anchos (ej. arpov.colWidths.xxx). */
+  @api resizeStorageKey = "";
   /** Rows per page. 0 = show all, no pager (default). */
   @api pageSize = 0;
   @api loading = false;
@@ -61,6 +66,14 @@ export default class SeDataList extends LightningElement {
 
   disconnectedCallback() {
     window.removeEventListener("scroll", this._hideHintOnScroll, true);
+  }
+
+  renderedCallback() {
+    applySavedColumnWidths(this, this.resizeStorageKey);
+  }
+
+  handleResizeStart(event) {
+    initColumnResize(this, event, this.resizeStorageKey);
   }
 
   @api
@@ -102,9 +115,13 @@ export default class SeDataList extends LightningElement {
   }
 
   get headerCells() {
-    return (this.columns || []).map((col, index) => ({
+    const cols = this.columns || [];
+    const total = cols.length;
+    return cols.map((col, index) => ({
       key: `h-${index}`,
+      index,
       label: col.label || "",
+      resizable: this.resizable && index < total - 1,
       thClass:
         (col.type === "action"
           ? "th-action" + (this.fitActions ? " is-fit" : "")
