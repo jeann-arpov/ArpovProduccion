@@ -43,10 +43,26 @@
     <template if:true={showList}>
       <div class="table-wrap desktop-only">
         <table class={dtableClass}>
+          <template if:true={resizable}>
+            <colgroup>
+              <template for:each={headerCells} for:item="col">
+                <col key={col.key} />
+              </template>
+            </colgroup>
+          </template>
           <thead>
             <tr>
               <template for:each={headerCells} for:item="col">
-                <th key={col.key} class={col.thClass}>{col.label}</th>
+                <th key={col.key} class={col.thClass}>
+                  {col.label}
+                  <template if:true={col.resizable}>
+                    <span
+                      class="col-resizer"
+                      data-index={col.index}
+                      onpointerdown={handleResizeStart}
+                    ></span>
+                  </template>
+                </th>
               </template>
             </tr>
           </thead>

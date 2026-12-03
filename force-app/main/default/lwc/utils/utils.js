@@ -251,6 +251,93 @@ function redirectToSglWithToken(
   window.open(url, "_self");
 }
 
+/**
+ * Redimensionado de columnas (tablas con table-layout: fixed) mediante arrastre
+ * del borde derecho del encabezado. El delta se compensa en la columna vecina
+ * para que el ancho total (100%) se conserve y no aparezca scroll horizontal.
+ */
+const MIN_COLUMN_WIDTH = 48;
+
+function initColumnResize(component, event, storageKey, minWidth) {
+  const handle = event.currentTarget;
+  const index = parseInt(handle.dataset.index, 10);
+  const table = component.template.querySelector("table");
+  if (!table) return;
+  const cols = table.querySelectorAll("colgroup col");
+  const ths = table.querySelectorAll("thead th");
+  if (!cols.length || !ths.length || index < 0 || index + 1 >= cols.length) {
+    return;
+  }
+  const widths = [];
+  ths.forEach((th) => {
+    widths.push(th.offsetWidth || th.getBoundingClientRect().width || 0);
+  });
+  const total = widths.reduce((a, b) => a + b, 0);
+  if (!total) return;
+
+  const min = minWidth || MIN_COLUMN_WIDTH;
+  const startX = event.clientX;
+  let pcts = null;
+
+  const onMove = (ev) => {
+    const delta = ev.clientX - startX;
+    const a = index;
+    const b = index + 1;
+    const maxDelta = Math.max(0, widths[b] - min);
+    const minDelta = -Math.max(0, widths[a] - min);
+    const clamped = Math.max(minDelta, Math.min(delta, maxDelta));
+    const newWidths = widths.slice();
+    newWidths[a] = widths[a] + clamped;
+    newWidths[b] = widths[b] - clamped;
+    pcts = [];
+    newWidths.forEach((w, i) => {
+      const p = (w / total) * 100;
+      pcts.push(p);
+      if (cols[i]) cols[i].style.width = p + "%";
+    });
+  };
+
+  const onUp = () => {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    if (pcts) {
+      saveColumnWidths(storageKey, pcts);
+    }
+  };
+
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+}
+
+function saveColumnWidths(storageKey, pcts) {
+  if (!storageKey || !Array.isArray(pcts)) return;
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(pcts));
+  } catch {
+    // noop
+  }
+}
+
+function applySavedColumnWidths(component, storageKey) {
+  if (!storageKey) return;
+  let pcts = null;
+  try {
+    pcts = JSON.parse(localStorage.getItem(storageKey));
+  } catch {
+    // noop
+  }
+  if (!Array.isArray(pcts) || !pcts.length) return;
+  const table = component.template.querySelector("table");
+  if (!table) return;
+  const cols = table.querySelectorAll("colgroup col");
+  if (!cols.length) return;
+  pcts.forEach((p, i) => {
+    if (cols[i] && typeof p === "number" && isFinite(p)) {
+      cols[i].style.width = p + "%";
+    }
+  });
+}
+
 export {
   reduceErrors,
   validateInputs,
@@ -265,5 +352,8 @@ export {
   redirectToSglWithToken,
   getMobilePhoneError,
   isModifiedClick,
-  buildSglLicenseHref
+  buildSglLicenseHref,
+  initColumnResize,
+  saveColumnWidths,
+  applySavedColumnWidths
 };

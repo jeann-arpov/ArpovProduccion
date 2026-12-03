@@ -127,6 +127,39 @@ th {
   border-bottom: 1px solid #ccc;
   overflow-wrap: break-word;
   word-break: break-word;
+  position: relative;
+}
+
+.col-resizer {
+  position: absolute;
+  top: 0;
+  right: -6px;
+  width: 12px;
+  height: 100%;
+  cursor: col-resize;
+  user-select: none;
+  touch-action: none;
+  z-index: 2;
+}
+
+.col-resizer::after {
+  content: "";
+  position: absolute;
+  top: 20%;
+  bottom: 20%;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-50%);
+  background: #d5d5d5;
+}
+
+.col-resizer:hover {
+  background: rgba(0, 112, 210, 0.08);
+}
+
+.col-resizer:hover::after {
+  background: #0070d2;
+  width: 2px;
 }
 
 td {
@@ -143,16 +176,18 @@ tbody tr:hover {
 
 .col-acciones {
   width: 1%;
-  text-align: right;
+  text-align: center;
 }
 
 .btn-ver-licencia {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #fff;
-  color: #b7f302;
-  border: 1.5px solid #1c1c1c;
+  background: #b7f302;
+  color: #fff;
+  --slds-c-icon-color-foreground: #fff;
+  --slds-c-icon-color-foreground-default: #fff;
+  border: 1.5px solid #b7f302;
   border-radius: 999px;
   padding: 6px;
   line-height: 1;
@@ -161,7 +196,9 @@ tbody tr:hover {
 }
 
 .btn-ver-licencia:hover {
-  background: #bfff00;
+  background: #b7f302;
+  --slds-c-icon-color-foreground: #1c1c1c;
+  --slds-c-icon-color-foreground-default: #1c1c1c;
 }
 
 .btn-ver-licencia:focus-visible {

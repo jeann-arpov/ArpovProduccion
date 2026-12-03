@@ -16,7 +16,9 @@ import esUsuarioEspecial from "@salesforce/apex/LicenciasController.esUsuarioEsp
 import {
   buildSglLicenseHref,
   isModifiedClick,
-  redirectToSglWithToken
+  redirectToSglWithToken,
+  initColumnResize,
+  applySavedColumnWidths
 } from "c/utils";
 
 /**
@@ -693,6 +695,12 @@ export default class LicenciasListObtentor extends NavigationMixin(
       });
   }
 
+  // ========== RESIZE DE COLUMNAS ==========
+
+  handleResizeStart(event) {
+    initColumnResize(this, event, "arpov.colWidths.licenciasListObtentor");
+  }
+
   // ========== LIFECYCLE HOOKS ==========
 
   /**
@@ -700,6 +708,7 @@ export default class LicenciasListObtentor extends NavigationMixin(
    * Actualiza los selects con los valores de sesión
    */
   renderedCallback() {
+    applySavedColumnWidths(this, "arpov.colWidths.licenciasListObtentor");
     // Solo ejecutar si los filtros están renderizados y tenemos valores
     if (
       this.renderFilters &&
