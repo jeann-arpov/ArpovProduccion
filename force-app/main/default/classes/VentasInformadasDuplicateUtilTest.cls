@@ -105,6 +105,15 @@ private class VentasInformadasDuplicateUtilTest {
             N_de_Comprobante__c = 'GDM-1'
         );
 
+        System.debug('DUP-SE332 Variedades: ' + [
+            SELECT Cultivar_INASE__c, Cultivo__r.Name, Obtentor_Comercializa__r.N_CUIT__c, Obtentor_Comercializa__r.Id_Obtentor__c
+            FROM Variedad__c WHERE Cultivar_INASE__c = 'NEO 47'
+        ]);
+        System.debug('DUP-SE332 Ventas: ' + [
+            SELECT CUIT_Originante__c, CUIT_Destinatario__c, Variedad__c, Cantidad_de_Bolsas__c, Campana_de_Ventas__c, Categoria__c
+            FROM Ventas_Informadas__c WHERE CUIT_Destinatario__c = '33693450239'
+        ]);
+
         Ventas_Informadas__c deAca = new Ventas_Informadas__c(
             CUIT_Originante__c = '30500120882',
             CUIT_Destinatario__c = '33693450239',
