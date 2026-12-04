@@ -1724,26 +1724,26 @@ public class CrearVentaControllerTest {
   @isTest
   static void acaVeSusVariedadesYLaSojaNeogen() {
     Test_TestUtils.disableFlows();
-    Account aca = Test_TestUtils.crearObtentor();
+    Account aca = Test_TestUtils.crearObtentor(false);
     aca.N_CUIT__c = '30500120882';
     aca.Id_Obtentor__c = '26';
     aca.Clave_Unica__c = 'aca-portal-se332';
     aca.Nombre_Obtentor__c = 'A.C.A';
-    update aca;
+    insert aca;
     CrearCompraController.acc = aca;
 
-    Account gdm = Test_TestUtils.crearObtentor();
+    Account gdm = Test_TestUtils.crearObtentor(false);
     gdm.N_CUIT__c = '30616275905';
     gdm.Id_Obtentor__c = '85';
     gdm.Clave_Unica__c = 'gdm-portal-se332';
     gdm.Nombre_Obtentor__c = 'GDM';
-    update gdm;
+    insert gdm;
 
-    Account otro = Test_TestUtils.crearObtentor();
+    Account otro = Test_TestUtils.crearObtentor(false);
     otro.N_CUIT__c = '30111111118';
     otro.Id_Obtentor__c = '77';
     otro.Clave_Unica__c = 'otro-portal-se332';
-    update otro;
+    insert otro;
 
     Cultivo__c soja = Test_TestUtils.crearCultivo('Autógama', 75);
     soja.Name = 'SOJA';
