@@ -1781,6 +1781,9 @@ public class CrearVentaControllerTest {
       Cultivo__c = cultivo.Id,
       Obtentor_Comercializa__c = obtentor.Id
     );
+    if (cultivo.Name == 'TRIGO') {
+      variedad.Uso_Comercial_Dureza__c = 'PAN';
+    }
     insert variedad;
     Product2 producto = new Product2(
       IsActive = true,
