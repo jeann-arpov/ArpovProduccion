@@ -46,11 +46,14 @@ export default class HomeMulticultivo extends LightningElement {
   }
 
   doAction(event) {
+    if (this.navigating) return;
     const tarjeta = this.tarjetas.find(
       (t) => t.cultivo.Id == event.target.dataset.id
     );
+    if (!tarjeta) return;
 
     if (tarjeta.isComprar) {
+      this.navigating = true;
       window.open(
         `${SITE_URL}s/editar-compra?cultivoId=${tarjeta.cultivo.Id}`,
         "_parent"
@@ -58,6 +61,7 @@ export default class HomeMulticultivo extends LightningElement {
     }
 
     if (tarjeta.isAdherir) {
+      this.navigating = true;
       window.open(
         `${SITE_URL}s/adhesion-pph?recordId=${tarjeta.paramId}`,
         "_parent"

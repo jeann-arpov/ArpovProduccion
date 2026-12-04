@@ -318,6 +318,59 @@ private class VentasInformadasCuitResolver_TEST {
   }
 
   @IsTest
+  static void resolverCuentasCuitFaltantesCon150FaltantesChunk100() {
+    // Incidente #4129: 150 faltantes con chunk 100 = 2 LIKE + variantes
+    // (300 variantes / 200 = 2). Sin agrupar serían 150 SOQL.
+    List<Account> cuentas = new List<Account>();
+    Set<String> missing = new Set<String>();
+    for (Integer i = 0; i < 150; i++) {
+      missing.add('3899999' + String.valueOf(1000 + i));
+    }
+    Set<String> encontrados = new Set<String>();
+
+    Test.startTest();
+    VentasInformadasCuitResolver.resolverCuentasCuitFaltantes(
+      cuentas,
+      missing,
+      encontrados
+    );
+    Integer queries = Limits.getQueries();
+    Test.stopTest();
+
+    System.assert(
+      queries < 10,
+      'Chunk 100 debe acotar LIKE a 2 SOQL (+variantes). Queries=' + queries
+    );
+  }
+
+  @IsTest
+  static void resolverCuentasCuitFaltantesConMasDe300OmiteLike() {
+    // >300 faltantes (archivo 321 kB): se saltea LIKE para dejar la
+    // transacción acotada. Solo quedan las variantes con guiones
+    // (700 variantes / 200 = 4 SOQL).
+    List<Account> cuentas = new List<Account>();
+    Set<String> missing = new Set<String>();
+    for (Integer i = 0; i < 350; i++) {
+      missing.add('3099999' + String.valueOf(1000 + i));
+    }
+    Set<String> encontrados = new Set<String>();
+
+    Test.startTest();
+    VentasInformadasCuitResolver.resolverCuentasCuitFaltantes(
+      cuentas,
+      missing,
+      encontrados
+    );
+    Integer queries = Limits.getQueries();
+    Test.stopTest();
+
+    System.assert(
+      queries < 10,
+      'Con >300 faltantes el LIKE debe omitirse. Queries=' + queries
+    );
+  }
+
+  @IsTest
   static void aplicarVentaInternaUsaAccountsById() {
     Account acc03 = crearObtentor('30616275905', '03');
     Map<Id, Account> byId = new Map<Id, Account>{ acc03.Id => acc03 };

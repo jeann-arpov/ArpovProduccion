@@ -12,6 +12,12 @@ public without sharing class VentasInformadasTriggerHandler extends TriggerHandl
     'Remito de Devolucion' => 'NC'
   };
 
+  // #4129: no se bypasea resolverCuentasDesdeCuit. Hay un flow before-save
+  // (Venta_Informada_Razon_Social_Desde_CUIT) que setea Destinatario con la
+  // primera cuenta por CUIT y el trigger lo corrige después (Obtentor_Comercializa).
+  // El ahorro suficiente viene de acotar el LIKE en VentasInformadasCuitResolver
+  // (chunk 100 + skip >300).
+
   public override void beforeInsert() {
     List<Ventas_Informadas__c> ventas = (List<Ventas_Informadas__c>) Trigger.new;
     procesarBeforeSave(ventas, null);
