@@ -440,18 +440,12 @@ public without sharing class lwcVentasImportFromExcel {
       cuitCache.accountsById
     );
 
-    // Incidente #4129: el trigger volvería a resolver CUITs en bulk (2ª vuelta SOQL).
-    // El import ya lo hizo con cuitCache; activamos el bypass solo durante el insert.
-    VentasInformadasTriggerHandler.bypassResolverCuentasDesdeCuit = true;
-    List<Database.SaveResult> svrs;
-    try {
-      svrs = Utils.insertList(
-        ventasInformadasAInsertar,
-        false
-      );
-    } finally {
-      VentasInformadasTriggerHandler.bypassResolverCuentasDesdeCuit = false;
-    }
+    // #4129: sin bypass (ver VentasInformadasTriggerHandler). El LIKE acotado
+    // en VentasInformadasCuitResolver alcanza para quedar bajo 101.
+    List<Database.SaveResult> svrs = Utils.insertList(
+      ventasInformadasAInsertar,
+      false
+    );
     integer offset = 0;
     for (Integer i = 0; i < todasVentas.size(); i++) {
       if (fileRows[i].containsKey('Error')) {
