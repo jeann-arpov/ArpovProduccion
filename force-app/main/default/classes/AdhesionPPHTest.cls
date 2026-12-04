@@ -392,4 +392,60 @@ public class AdhesionPPHTest {
       'El establecimiento usado no debe volver a aparecer como opción'
     );
   }
+
+  @isTest
+  static void getLoadDataNoDuplicaPlanYPriorizaEstadoAvanzado() {
+    Test_TestUtils.disableFlows();
+
+    Cultivo__c cultivo = new Cultivo__c(
+      Name = 'Soja Test',
+      Densidad_de_Siembra__c = 5,
+      Fecha_Vencimiento_Tonelada__c = Date.today()
+    );
+    insert cultivo;
+
+    Parametro_PPH__c parametro = new Parametro_PPH__c(
+      Name = 'Plan de Siembra 2026/2027 - SOJA',
+      Cultivo__c = cultivo.Id,
+      Biotecnologia__c = 'Enlist E3',
+      Fecha_Inicio_Adhesion_PPH__c = Date.today().addDays(-2),
+      Fecha_Fin_Adhesion_PPH__c = Date.today().addDays(2)
+    );
+    insert parametro;
+
+    Test_TestUtils.crearProductor();
+    Account productor = CrearCompraController.getAccount();
+
+    Map<String, Object> primera = AdhesionPPH.getLoadData(parametro.Id);
+    Map<String, Object> segunda = AdhesionPPH.getLoadData(parametro.Id);
+
+    Plan_de_siembra__c plan1 = (Plan_de_siembra__c) primera.get('plan');
+    Plan_de_siembra__c plan2 = (Plan_de_siembra__c) segunda.get('plan');
+    System.assertEquals(plan1.Id, plan2.Id, 'Dos llamadas deben devolver el mismo plan');
+    System.assertEquals(
+      1,
+      [SELECT COUNT() FROM Plan_de_siembra__c WHERE Productor__c = :productor.Id AND Parametro_PPH__c = :parametro.Id],
+      'No debe duplicar el plan de siembra'
+    );
+
+    Plan_de_siembra__c cancelado = new Plan_de_siembra__c(Estado__c = 'Cancelado');
+    Plan_de_siembra__c borrador = new Plan_de_siembra__c(Estado__c = 'En Preparación');
+    Plan_de_siembra__c adherido = new Plan_de_siembra__c(Estado__c = 'Adherido');
+
+    System.assertEquals(
+      adherido,
+      AdhesionPPH.seleccionarPlanActivo(new List<Plan_de_siembra__c>{ cancelado, borrador, adherido }),
+      'Debe priorizar un plan avanzado sobre uno En Preparación'
+    );
+    System.assertEquals(
+      borrador,
+      AdhesionPPH.seleccionarPlanActivo(new List<Plan_de_siembra__c>{ cancelado, borrador }),
+      'Si solo hay borrador activo, debe devolverlo'
+    );
+    System.assertEquals(
+      null,
+      AdhesionPPH.seleccionarPlanActivo(new List<Plan_de_siembra__c>{ cancelado }),
+      'Si solo hay cancelados, debe devolver null para permitir re-adhesión'
+    );
+  }
 }

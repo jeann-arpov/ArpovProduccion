@@ -31,8 +31,18 @@ public without sharing class AdhesionPPHHome {
         }
 
         Map<Id, Plan_de_Siembra__c> mapParamPlanSiembra = new Map<Id, Plan_de_Siembra__c>();
-        for(Plan_de_Siembra__c plan : [SELECT Id, Name, Parametro_PPH__c, Estado__c, Version__c, Terminos_y_Condiciones__c FROM Plan_de_Siembra__c WHERE Parametro_PPH__c IN :parametrosIds AND Estado__c NOT IN ('Cancelado') AND Productor__c = :CrearCompraController.getAccount().Id]){
-            mapParamPlanSiembra.put(plan.Parametro_PPH__c, plan);
+        for(Plan_de_Siembra__c plan : [
+            SELECT Id, Name, Parametro_PPH__c, Estado__c, Version__c, Terminos_y_Condiciones__c
+            FROM Plan_de_Siembra__c
+            WHERE Parametro_PPH__c IN :parametrosIds
+            AND Estado__c NOT IN ('Cancelado')
+            AND Productor__c = :CrearCompraController.getAccount().Id
+            ORDER BY CreatedDate DESC, Id DESC
+        ]){
+            Plan_de_Siembra__c actual = mapParamPlanSiembra.get(plan.Parametro_PPH__c);
+            if (actual == null || (actual.Estado__c == 'En Preparación' && plan.Estado__c != 'En Preparación')) {
+                mapParamPlanSiembra.put(plan.Parametro_PPH__c, plan);
+            }
         }
 
         Map<Id, List<String>> planEstablecimientoNames = new Map<Id, List<String>>();
