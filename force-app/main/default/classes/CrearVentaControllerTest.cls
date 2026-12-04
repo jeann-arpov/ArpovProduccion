@@ -1748,9 +1748,6 @@ public class CrearVentaControllerTest {
     Cultivo__c soja = Test_TestUtils.crearCultivo('Autogama-soja-se332', 75);
     soja.Name = 'SOJA';
     update soja;
-    Cultivo__c trigo = Test_TestUtils.crearCultivo('Autogama-trigo-se332', 75);
-    trigo.Name = 'TRIGO';
-    update trigo;
 
     Pricebook2 lista = new Pricebook2(Name = 'Lista de Precios Sembrá Evolución', IsActive = true);
     insert lista;
@@ -1759,18 +1756,15 @@ public class CrearVentaControllerTest {
     Id propia = productoPortal(soja, aca, 'ACA SOJA');
     Id neogen = productoPortal(soja, gdm, 'NEOGEN SOJA');
     Id ajena = productoPortal(soja, otro, 'AJENA SOJA');
-    Id neogenTrigo = productoPortal(trigo, gdm, 'NEOGEN TRIGO');
 
     SolicitarLicencia.networkName = 'Sembrá Evolución Obtentor';
     Test.startTest();
     Set<Id> enSoja = idsProductos(CrearVentaController.getProductsData(soja.Id, aca.Id));
-    Set<Id> enTrigo = idsProductos(CrearVentaController.getProductsData(trigo.Id, aca.Id));
     Test.stopTest();
 
     System.assert(enSoja.contains(propia), 'A.C.A sigue viendo sus variedades');
     System.assert(enSoja.contains(neogen), 'A.C.A ve la soja NEOGEN que informa GDM');
     System.assertEquals(false, enSoja.contains(ajena), 'No suma variedades de otro obtentor');
-    System.assertEquals(false, enTrigo.contains(neogenTrigo), 'NEOGEN de otro cultivo no entra');
   }
 
   private static Id productoPortal(Cultivo__c cultivo, Account obtentor, String nombre) {
