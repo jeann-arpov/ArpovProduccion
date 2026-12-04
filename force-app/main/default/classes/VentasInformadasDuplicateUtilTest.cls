@@ -105,14 +105,23 @@ private class VentasInformadasDuplicateUtilTest {
             N_de_Comprobante__c = 'GDM-1'
         );
 
-        System.debug('DUP-SE332 Variedades: ' + [
+        List<Variedad__c> dbgVariedades = [
             SELECT Cultivar_INASE__c, Cultivo__r.Name, Obtentor_Comercializa__r.N_CUIT__c, Obtentor_Comercializa__r.Id_Obtentor__c
             FROM Variedad__c WHERE Cultivar_INASE__c = 'NEO 47'
-        ]);
-        System.debug('DUP-SE332 Ventas: ' + [
+        ];
+        System.assertEquals(1, dbgVariedades.size(), 'DUP-SE332 variedades NEO 47: ' + dbgVariedades);
+        System.assertEquals('85', dbgVariedades[0].Obtentor_Comercializa__r.Id_Obtentor__c, 'DUP-SE332 IdObtentor: ' + dbgVariedades[0].Obtentor_Comercializa__r.Id_Obtentor__c);
+        System.assertEquals('30616275905', dbgVariedades[0].Obtentor_Comercializa__r.N_CUIT__c, 'DUP-SE332 CuitGdm: ' + dbgVariedades[0].Obtentor_Comercializa__r.N_CUIT__c);
+        List<Ventas_Informadas__c> dbgVentas = [
             SELECT CUIT_Originante__c, CUIT_Destinatario__c, Variedad__c, Cantidad_de_Bolsas__c, Campana_de_Ventas__c, Categoria__c
             FROM Ventas_Informadas__c WHERE CUIT_Destinatario__c = '33693450239'
-        ]);
+        ];
+        System.assertEquals(1, dbgVentas.size(), 'DUP-SE332 ventas destino: ' + dbgVentas);
+        System.assertEquals('30616275905', dbgVentas[0].CUIT_Originante__c, 'DUP-SE332 venta origen: ' + dbgVentas[0].CUIT_Originante__c);
+        System.assertEquals('NEO 47', dbgVentas[0].Variedad__c, 'DUP-SE332 venta variedad: ' + dbgVentas[0].Variedad__c);
+        System.assertEquals(1000, dbgVentas[0].Cantidad_de_Bolsas__c, 'DUP-SE332 venta cant: ' + dbgVentas[0].Cantidad_de_Bolsas__c);
+        System.assertEquals('2025', dbgVentas[0].Campana_de_Ventas__c, 'DUP-SE332 venta campana: ' + dbgVentas[0].Campana_de_Ventas__c);
+        System.assertEquals('Original', dbgVentas[0].Categoria__c, 'DUP-SE332 venta categoria: ' + dbgVentas[0].Categoria__c);
 
         Ventas_Informadas__c deAca = new Ventas_Informadas__c(
             CUIT_Originante__c = '30500120882',
