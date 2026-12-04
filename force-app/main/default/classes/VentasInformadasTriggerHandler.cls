@@ -4,6 +4,11 @@
  */
 public without sharing class VentasInformadasTriggerHandler extends TriggerHandler {
 
+    // #4129: no se bypasea resolverCuentasDesdeCuit. Hay un flow before-save
+    // (Venta_Informada_Razon_Social_Desde_CUIT) que setea Destinatario con la
+    // primera cuenta por CUIT y el trigger lo corrige después (Obtentor_Comercializa).
+    // Bypasearlo dejaría el pick del flow sin corregir. El ahorro suficiente
+    // viene de acotar el LIKE en VentasInformadasCuitResolver (chunk 100 + skip >300).
     private static final Map<String, String> EXTERNO_A_INTERNO = new Map<String, String>{
         'FC' => 'FC',
         'NC' => 'NC',

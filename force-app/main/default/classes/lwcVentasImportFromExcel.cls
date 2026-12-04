@@ -440,6 +440,8 @@ public without sharing class lwcVentasImportFromExcel {
       cuitCache.accountsById
     );
 
+    // #4129: sin bypass (ver VentasInformadasTriggerHandler). El LIKE acotado
+    // en VentasInformadasCuitResolver alcanza para quedar bajo 101.
     List<Database.SaveResult> svrs = Utils.insertList(
       ventasInformadasAInsertar,
       false
