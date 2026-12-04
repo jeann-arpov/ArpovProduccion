@@ -219,9 +219,21 @@ public without sharing class VentasInformadasCuitResolver {
     if (stillMissing.isEmpty()) {
       return;
     }
+    // Incidente #4129 (CUIT 30-50836064-5, archivo 321 kB): con chunk 20,
+    // N_miss=1.000 → ~50 SOQL en el import + ~50 en el trigger = 101.
+    // Chunk 100 baja el peor caso a ~10+10, dentro del límite.
+    // Si el set es grande, la mayoría son cuentas nuevas que el LIKE no va a
+    // encontrar: se saltea para dejar la transacción acotada.
+    if (stillMissing.size() > 300) {
+      System.debug(
+        'VentasInformadasCuitResolver: se omite LIKE por CUIT con stillMissing='
+        + stillMissing.size()
+      );
+      return;
+    }
     // LIKE agrupado (OR) — 1 SOQL por CUIT volvía a disparar "Too many SOQL queries: 101".
     for (
-      List<String> chunk : chunkStrings(new List<String>(stillMissing), 20)
+      List<String> chunk : chunkStrings(new List<String>(stillMissing), 100)
     ) {
       List<String> clauses = new List<String>();
       for (String cuit : chunk) {

@@ -187,7 +187,15 @@ public without sharing class BatchApexVentasInformeFromExcel implements Database
 
         Boolean hasErrors = false;
 
-        List<Database.SaveResult> svrs = Utils.insertList(venta,false);
+        // Incidente #4129: el batch ya resolvió CUITs en bulk (cuitCache).
+        // Evita la 2ª vuelta de aplicarOriginanteYDestinatarioBulk en el trigger.
+        VentasInformadasTriggerHandler.bypassResolverCuentasDesdeCuit = true;
+        List<Database.SaveResult> svrs;
+        try {
+          svrs = Utils.insertList(venta, false);
+        } finally {
+          VentasInformadasTriggerHandler.bypassResolverCuentasDesdeCuit = false;
+        }
 
         Integer i = 0;
 

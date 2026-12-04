@@ -515,6 +515,49 @@ private class VentasInformadasTriggerHandlerTest {
     }
 
     @IsTest
+    static void bypassResolverCuentasNoResuelveLookup() {
+        Test_TestUtils.disableFlows();
+
+        Id rtProd = Schema.SObjectType.Account.getRecordTypeInfosByDeveloperName()
+            .get('Productor')
+            .getRecordTypeId();
+        Account destinatario = new Account(
+            Name = 'DEST BYPASS CUIT',
+            N_CUIT__c = '23202099320',
+            Type = 'Productor',
+            RecordTypeId = rtProd
+        );
+        insert destinatario;
+
+        Cultivo__c cultivo = new Cultivo__c(Name = 'SOJA BYPASS', Densidad_de_Siembra__c = 1);
+        insert cultivo;
+        insert new Variedad__c(Cultivar_Inase__c = 'VI BYPASS VAR', Cultivo__c = cultivo.Id);
+
+        Ventas_Informadas__c venta = new Ventas_Informadas__c(
+            CUIT_Destinatario__c = destinatario.N_CUIT__c,
+            Variedad__c = 'VI BYPASS VAR',
+            Cantidad_de_Bolsas__c = 100,
+            Categoria__c = 'Primera Multiplicación'
+        );
+
+        Test.startTest();
+        try {
+            VentasInformadasTriggerHandler.bypassResolverCuentasDesdeCuit = true;
+            insert venta;
+        } finally {
+            VentasInformadasTriggerHandler.bypassResolverCuentasDesdeCuit = false;
+        }
+        Test.stopTest();
+
+        venta = [
+            SELECT Destinatario__c
+            FROM Ventas_Informadas__c
+            WHERE Id = :venta.Id
+        ];
+        System.assertEquals(null, venta.Destinatario__c);
+    }
+
+    @IsTest
     static void autoventaPreBasicaMismoCuitQuedaPendienteValidarAlInsertar() {
         Test_TestUtils.disableFlows();
 

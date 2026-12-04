@@ -4,6 +4,15 @@
  */
 public without sharing class VentasInformadasTriggerHandler extends TriggerHandler {
 
+    /**
+     * Incidente #4129: el import sync (lwcVentasImportFromExcel) y el batch ya
+     * resolvieron Originante/Destinatario por CUIT en bulk antes del insert.
+     * Sin este flag, el trigger vuelve a ejecutar aplicarOriginanteYDestinatarioBulk
+     * en la misma transacción y duplica el costo de SOQL (101).
+     * El import/batch lo activa alrededor de Utils.insertList y lo desactiva con finally.
+     */
+    public static Boolean bypassResolverCuentasDesdeCuit = false;
+
     private static final Map<String, String> EXTERNO_A_INTERNO = new Map<String, String>{
         'FC' => 'FC',
         'NC' => 'NC',
@@ -87,6 +96,10 @@ public without sharing class VentasInformadasTriggerHandler extends TriggerHandl
     @TestVisible
     private static void resolverCuentasDesdeCuit(List<Ventas_Informadas__c> ventas) {
         if (ventas == null || ventas.isEmpty()) {
+            return;
+        }
+        // Import masivo: ya resuelto en bulk antes del insert (evita 2ª vuelta de SOQL).
+        if (bypassResolverCuentasDesdeCuit == true) {
             return;
         }
 
