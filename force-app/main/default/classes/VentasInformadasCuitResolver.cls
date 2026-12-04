@@ -4,6 +4,27 @@
  * prioriza Obtentor_Comercializa__c del maestro de producto (Variedad).
  */
 public without sharing class VentasInformadasCuitResolver {
+  // #4129: caches por transacción para evitar repetir queries de Account/Variedad
+  // entre el import masivo y cada chunk de 200 registros del trigger.
+  @TestVisible
+  private static Map<String, List<Account>> cuentasPorCuitTxCache = new Map<String, List<Account>>();
+  @TestVisible
+  private static Set<String> cuitsConsultadosTxCache = new Set<String>();
+  @TestVisible
+  private static Map<Id, Account> accountsByIdTxCache = new Map<Id, Account>();
+  @TestVisible
+  private static Map<String, Id> obtentorPorCultivarTxCache = new Map<String, Id>();
+  @TestVisible
+  private static Set<String> cultivaresObtentorConsultados = new Set<String>();
+
+  @TestVisible
+  public static void clearTransactionCaches() {
+    cuentasPorCuitTxCache.clear();
+    cuitsConsultadosTxCache.clear();
+    accountsByIdTxCache.clear();
+    obtentorPorCultivarTxCache.clear();
+    cultivaresObtentorConsultados.clear();
+  }
   /**
    * @param cuit CUIT normalizado (solo dígitos).
    * @param obtentorComercializaId Account Id desde Variedad__c.Obtentor_Comercializa__c.
@@ -124,17 +145,22 @@ public without sharing class VentasInformadasCuitResolver {
 
   /**
    * Busca cuentas por CUIT aceptando formato con/sin guiones (planilla → solo dígitos).
+   * Reutiliza cache por transacción para no repetir queries entre chunks del trigger.
    */
   @TestVisible
   public static Map<String, List<Account>> queryCuentasPorCuitsNormalizados(
     Set<String> cuits
   ) {
     Set<String> normalizados = new Set<String>();
+    Set<String> rawPendientes = new Set<String>();
     if (cuits != null) {
       for (String cuit : cuits) {
         String limpio = CrearVentaInformadaLWCController.limpiarCuit(cuit);
         if (String.isNotBlank(limpio)) {
           normalizados.add(limpio);
+          if (!cuitsConsultadosTxCache.contains(limpio)) {
+            rawPendientes.add(cuit);
+          }
         }
       }
     }
@@ -142,36 +168,64 @@ public without sharing class VentasInformadasCuitResolver {
       return new Map<String, List<Account>>();
     }
 
-    List<Account> cuentas = [
-      SELECT Id, N_CUIT__c, Type, Name, RecordType.DeveloperName
-      FROM Account
-      WHERE
-        (N_CUIT__c IN :normalizados
-        OR N_CUIT__c IN :cuits)
-        AND ((N_CUIT__c IN ('30569723023', '30715468294')
-        AND Type = 'Obtentor')
-        OR ParentId = NULL)
-    ];
-
-    Set<String> encontrados = new Set<String>();
-    for (Account acc : cuentas) {
-      String key = CrearVentaInformadaLWCController.limpiarCuit(acc.N_CUIT__c);
-      if (String.isNotBlank(key)) {
-        encontrados.add(key);
+    Set<String> pendientes = new Set<String>();
+    for (String c : normalizados) {
+      if (!cuitsConsultadosTxCache.contains(c)) {
+        pendientes.add(c);
       }
     }
 
-    Set<String> missing = new Set<String>();
+    if (!pendientes.isEmpty()) {
+      List<Account> cuentas = [
+        SELECT Id, N_CUIT__c, Type, Name, RecordType.DeveloperName
+        FROM Account
+        WHERE
+          (N_CUIT__c IN :pendientes
+          OR N_CUIT__c IN :rawPendientes)
+          AND ((N_CUIT__c IN ('30569723023', '30715468294')
+          AND Type = 'Obtentor')
+          OR ParentId = NULL)
+      ];
+
+      Set<String> encontrados = new Set<String>();
+      for (Account acc : cuentas) {
+        String key = CrearVentaInformadaLWCController.limpiarCuit(acc.N_CUIT__c);
+        if (String.isNotBlank(key)) {
+          encontrados.add(key);
+        }
+      }
+
+      Set<String> missing = new Set<String>();
+      for (String cuit : pendientes) {
+        if (!encontrados.contains(cuit)) {
+          missing.add(cuit);
+        }
+      }
+      if (!missing.isEmpty()) {
+        resolverCuentasCuitFaltantes(cuentas, missing, encontrados);
+      }
+
+      Map<String, List<Account>> agrupadas = agruparCuentasPorCuit(cuentas);
+      for (String cuit : pendientes) {
+        cuitsConsultadosTxCache.add(cuit);
+        List<Account> lista = agrupadas.get(cuit);
+        if (lista != null && !lista.isEmpty()) {
+          cuentasPorCuitTxCache.put(cuit, lista);
+          for (Account acc : lista) {
+            accountsByIdTxCache.put(acc.Id, acc);
+          }
+        }
+      }
+    }
+
+    Map<String, List<Account>> result = new Map<String, List<Account>>();
     for (String cuit : normalizados) {
-      if (!encontrados.contains(cuit)) {
-        missing.add(cuit);
+      List<Account> cached = cuentasPorCuitTxCache.get(cuit);
+      if (cached != null && !cached.isEmpty()) {
+        result.put(cuit, new List<Account>(cached));
       }
     }
-    if (!missing.isEmpty()) {
-      resolverCuentasCuitFaltantes(cuentas, missing, encontrados);
-    }
-
-    return agruparCuentasPorCuit(cuentas);
+    return result;
   }
 
   /** Segunda pasada acotada: variantes con guiones y LIKE por CUIT (evita scan de 50k cuentas). */
@@ -362,7 +416,15 @@ public without sharing class VentasInformadasCuitResolver {
     Set<Id> missingObtCom = new Set<Id>();
     if (obtentorComercializaIds != null) {
       for (Id obtId : obtentorComercializaIds) {
-        if (obtId != null && !cache.accountsById.containsKey(obtId)) {
+        if (obtId == null || cache.accountsById.containsKey(obtId)) {
+          continue;
+        }
+        if (accountsByIdTxCache.containsKey(obtId)) {
+          Account cachedAcc = accountsByIdTxCache.get(obtId);
+          if (cachedAcc != null) {
+            cache.accountsById.put(obtId, cachedAcc);
+          }
+        } else {
           missingObtCom.add(obtId);
         }
       }
@@ -374,6 +436,12 @@ public without sharing class VentasInformadasCuitResolver {
         WHERE Id IN :missingObtCom
       ]) {
         cache.accountsById.put(acc.Id, acc);
+        accountsByIdTxCache.put(acc.Id, acc);
+      }
+      for (Id obtId : missingObtCom) {
+        if (!accountsByIdTxCache.containsKey(obtId)) {
+          accountsByIdTxCache.put(obtId, null);
+        }
       }
     }
     return cache;
@@ -442,25 +510,44 @@ public without sharing class VentasInformadasCuitResolver {
       return;
     }
     Set<Id> faltantes = new Set<Id>();
+    List<Account> desdeTxCache = new List<Account>();
     for (Ventas_Informadas__c venta : ventas) {
       if (
         venta != null &&
         venta.Originante__c != null &&
         !cache.accountsById.containsKey(venta.Originante__c)
       ) {
-        faltantes.add(venta.Originante__c);
+        if (accountsByIdTxCache.containsKey(venta.Originante__c)) {
+          Account cachedAcc = accountsByIdTxCache.get(venta.Originante__c);
+          if (cachedAcc != null) {
+            desdeTxCache.add(cachedAcc);
+            cache.accountsById.put(cachedAcc.Id, cachedAcc);
+          }
+        } else {
+          faltantes.add(venta.Originante__c);
+        }
       }
+    }
+    if (!desdeTxCache.isEmpty()) {
+      cache.mergeCuentasPorCuit(agruparCuentasPorCuit(desdeTxCache));
     }
     if (faltantes.isEmpty()) {
       return;
     }
-    cache.mergeCuentasPorCuit(
-      agruparCuentasPorCuit([
-        SELECT Id, N_CUIT__c, Type, Name, RecordType.DeveloperName
-        FROM Account
-        WHERE Id IN :faltantes
-      ])
-    );
+    List<Account> queried = [
+      SELECT Id, N_CUIT__c, Type, Name, RecordType.DeveloperName
+      FROM Account
+      WHERE Id IN :faltantes
+    ];
+    for (Account acc : queried) {
+      accountsByIdTxCache.put(acc.Id, acc);
+    }
+    for (Id accId : faltantes) {
+      if (!accountsByIdTxCache.containsKey(accId)) {
+        accountsByIdTxCache.put(accId, null);
+      }
+    }
+    cache.mergeCuentasPorCuit(agruparCuentasPorCuit(queried));
   }
 
   private static Account cuentaOriginanteYaAsignada(
@@ -492,15 +579,35 @@ public without sharing class VentasInformadasCuitResolver {
     if (cultivaresInase == null || cultivaresInase.isEmpty()) {
       return out;
     }
-    for (Variedad__c v : [
-      SELECT Cultivar_INASE__c, Obtentor_Comercializa__c
-      FROM Variedad__c
-      WHERE
-        Cultivar_INASE__c IN :cultivaresInase
-        AND Obtentor_Comercializa__c != NULL
-    ]) {
-      if (String.isNotBlank(v.Cultivar_INASE__c)) {
-        out.put(v.Cultivar_INASE__c, v.Obtentor_Comercializa__c);
+    Set<String> faltantes = new Set<String>();
+    for (String cultivar : cultivaresInase) {
+      if (
+        String.isNotBlank(cultivar) &&
+        !cultivaresObtentorConsultados.contains(cultivar)
+      ) {
+        faltantes.add(cultivar);
+      }
+    }
+    if (!faltantes.isEmpty()) {
+      for (Variedad__c v : [
+        SELECT Cultivar_INASE__c, Obtentor_Comercializa__c
+        FROM Variedad__c
+        WHERE
+          Cultivar_INASE__c IN :faltantes
+          AND Obtentor_Comercializa__c != NULL
+      ]) {
+        if (String.isNotBlank(v.Cultivar_INASE__c)) {
+          obtentorPorCultivarTxCache.put(
+            v.Cultivar_INASE__c,
+            v.Obtentor_Comercializa__c
+          );
+        }
+      }
+      cultivaresObtentorConsultados.addAll(faltantes);
+    }
+    for (String cultivar : cultivaresInase) {
+      if (obtentorPorCultivarTxCache.containsKey(cultivar)) {
+        out.put(cultivar, obtentorPorCultivarTxCache.get(cultivar));
       }
     }
     return out;

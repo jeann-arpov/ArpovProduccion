@@ -12,11 +12,78 @@ public without sharing class VentasInformadasTriggerHandler extends TriggerHandl
     'Remito de Devolucion' => 'NC'
   };
 
-  // #4129: no se bypasea resolverCuentasDesdeCuit. Hay un flow before-save
-  // (Venta_Informada_Razon_Social_Desde_CUIT) que setea Destinatario con la
-  // primera cuenta por CUIT y el trigger lo corrige después (Obtentor_Comercializa).
-  // El ahorro suficiente viene de acotar el LIKE en VentasInformadasCuitResolver
-  // (chunk 100 + skip >300).
+  // #4129: caches por transacción para catálogos maestros usados en cada chunk de 200
+  // registros del trigger (evita repetir queries de Campaña/Variedad/Product2/Account).
+  @TestVisible
+  private static Map<Id, Campana_Agricola__c> campanaByIdCache = new Map<Id, Campana_Agricola__c>();
+  @TestVisible
+  private static Map<Id, Variedad__c> variedadByIdCache = new Map<Id, Variedad__c>();
+  @TestVisible
+  private static Map<String, Variedad__c> variedadByCultivarCache = new Map<String, Variedad__c>();
+  @TestVisible
+  private static Set<String> cultivaresValidacionConsultados = new Set<String>();
+  @TestVisible
+  private static Map<String, Id> productoSfByClaveCache = new Map<String, Id>();
+  @TestVisible
+  private static Set<String> clavesProductoSfConsultadas = new Set<String>();
+  @TestVisible
+  private static Map<Id, Account> accountRolByIdCache = new Map<Id, Account>();
+
+  // #4129: evita que BeforeUpdate vuelva a correr VentasInformadasNcOrigenUtil.aplicar
+  // sobre las NCs que reenlazarNcsHuerfanas acaba de vincular y actualizar.
+  @TestVisible
+  private static Boolean enActualizacionReenlaceNc = false;
+
+  @TestVisible
+  private static void clearTransactionCaches() {
+    campanaByIdCache.clear();
+    variedadByIdCache.clear();
+    variedadByCultivarCache.clear();
+    cultivaresValidacionConsultados.clear();
+    productoSfByClaveCache.clear();
+    clavesProductoSfConsultadas.clear();
+    accountRolByIdCache.clear();
+  }
+
+  private static Map<Id, Variedad__c> getVariedadesById(Set<Id> variedadIds) {
+    Map<Id, Variedad__c> result = new Map<Id, Variedad__c>();
+    if (variedadIds == null || variedadIds.isEmpty()) {
+      return result;
+    }
+    Set<Id> faltantes = new Set<Id>();
+    for (Id vid : variedadIds) {
+      if (vid != null && !variedadByIdCache.containsKey(vid)) {
+        faltantes.add(vid);
+      }
+    }
+    if (!faltantes.isEmpty()) {
+      for (Variedad__c v : [
+        SELECT
+          Id,
+          Name,
+          Cultivar_INASE__c,
+          Cultivo__c,
+          Cultivo__r.Name,
+          Obtentor_Comercializa__c
+        FROM Variedad__c
+        WHERE Id IN :faltantes
+      ]) {
+        variedadByIdCache.put(v.Id, v);
+      }
+      for (Id vid : faltantes) {
+        if (!variedadByIdCache.containsKey(vid)) {
+          variedadByIdCache.put(vid, null);
+        }
+      }
+    }
+    for (Id vid : variedadIds) {
+      Variedad__c v = variedadByIdCache.get(vid);
+      if (v != null) {
+        result.put(vid, v);
+      }
+    }
+    return result;
+  }
 
   public override void beforeInsert() {
     List<Ventas_Informadas__c> ventas = (List<Ventas_Informadas__c>) Trigger.new;
@@ -69,7 +136,7 @@ public without sharing class VentasInformadasTriggerHandler extends TriggerHandl
    * (caso: primero NC, después FC).
    */
   @TestVisible
-  private static void reenlazarNcsSiHayFcs(List<Ventas_Informadas__c> ventas) {
+  public static void reenlazarNcsSiHayFcs(List<Ventas_Informadas__c> ventas) {
     if (
       VentasInformadasNcOrigenUtil.bypassReenlace ||
       ventas == null ||
@@ -85,9 +152,11 @@ public without sharing class VentasInformadasTriggerHandler extends TriggerHandl
       return;
     }
     VentasInformadasNcOrigenUtil.bypassReenlace = true;
+    enActualizacionReenlaceNc = true;
     try {
       update ncs;
     } finally {
+      enActualizacionReenlaceNc = false;
       VentasInformadasNcOrigenUtil.bypassReenlace = false;
     }
   }
@@ -114,7 +183,9 @@ public without sharing class VentasInformadasTriggerHandler extends TriggerHandl
     resolverCuentasDesdeCuit(ventas);
     aplicarRolesDesdeCuentas(ventas);
     // NC: intentar vincular FC Origen ya existente (misma planilla se resuelve en el batch).
-    VentasInformadasNcOrigenUtil.aplicar(ventas);
+    if (!enActualizacionReenlaceNc) {
+      VentasInformadasNcOrigenUtil.aplicar(ventas);
+    }
     // Incidente 3593: autoventa sin compra previa. Validar autoventa deja el Resultado en OK.
     VentasInformadasAutoventaOrigenUtil.aplicar(ventas, oldMap);
     // Ticket 1916: bolsas SF = 0 → Resultado al crear/editar (no recién al convertir).
@@ -212,24 +283,43 @@ public without sharing class VentasInformadasTriggerHandler extends TriggerHandl
       return;
     }
 
-    Map<Id, Account> accountsById = new Map<Id, Account>(
-      [
+    Set<Id> missingAccountIds = new Set<Id>();
+    for (Id accId : accountIds) {
+      if (!accountRolByIdCache.containsKey(accId)) {
+        missingAccountIds.add(accId);
+      }
+    }
+    if (!missingAccountIds.isEmpty()) {
+      for (Account acc : [
         SELECT Id, N_CUIT__c, Type, RecordType.DeveloperName, Name
         FROM Account
-        WHERE Id IN :accountIds
-      ]
-    );
+        WHERE Id IN :missingAccountIds
+      ]) {
+        accountRolByIdCache.put(acc.Id, acc);
+      }
+      for (Id accId : missingAccountIds) {
+        if (!accountRolByIdCache.containsKey(accId)) {
+          accountRolByIdCache.put(accId, null);
+        }
+      }
+    }
+    Map<Id, Account> accountsById = new Map<Id, Account>();
+    for (Id accId : accountIds) {
+      Account acc = accountRolByIdCache.get(accId);
+      if (acc != null) {
+        accountsById.put(accId, acc);
+      }
+    }
+
     Map<Id, Id> obtentorPorVariedadId = new Map<Id, Id>();
     if (!variedadIds.isEmpty()) {
-      for (Variedad__c variedad : [
-        SELECT Id, Obtentor_Comercializa__c
-        FROM Variedad__c
-        WHERE Id IN :variedadIds AND Obtentor_Comercializa__c != NULL
-      ]) {
-        obtentorPorVariedadId.put(
-          variedad.Id,
-          variedad.Obtentor_Comercializa__c
-        );
+      for (Variedad__c variedad : getVariedadesById(variedadIds).values()) {
+        if (variedad.Obtentor_Comercializa__c != null) {
+          obtentorPorVariedadId.put(
+            variedad.Id,
+            variedad.Obtentor_Comercializa__c
+          );
+        }
       }
     }
     Map<String, Id> obtentorPorCultivar = VentasInformadasCuitResolver.mapObtentorComercializaPorVariedad(
@@ -298,21 +388,28 @@ public without sharing class VentasInformadasTriggerHandler extends TriggerHandl
       return;
     }
 
-    Set<Id> campanaIds = new Set<Id>();
+    Set<Id> campanaIdsFaltantes = new Set<Id>();
     for (Ventas_Informadas__c venta : ventas) {
-      if (venta.Campana_Agricola__c != null) {
-        campanaIds.add(venta.Campana_Agricola__c);
+      if (
+        venta.Campana_Agricola__c != null &&
+        !campanaByIdCache.containsKey(venta.Campana_Agricola__c)
+      ) {
+        campanaIdsFaltantes.add(venta.Campana_Agricola__c);
       }
     }
 
-    Map<Id, Campana_Agricola__c> campanaPorId = new Map<Id, Campana_Agricola__c>();
-    if (!campanaIds.isEmpty()) {
+    if (!campanaIdsFaltantes.isEmpty()) {
       for (Campana_Agricola__c campana : [
         SELECT Id, Ano__c, Cultivo__c, Cultivo__r.Name
         FROM Campana_Agricola__c
-        WHERE Id IN :campanaIds
+        WHERE Id IN :campanaIdsFaltantes
       ]) {
-        campanaPorId.put(campana.Id, campana);
+        campanaByIdCache.put(campana.Id, campana);
+      }
+      for (Id cid : campanaIdsFaltantes) {
+        if (!campanaByIdCache.containsKey(cid)) {
+          campanaByIdCache.put(cid, null);
+        }
       }
     }
 
@@ -323,7 +420,9 @@ public without sharing class VentasInformadasTriggerHandler extends TriggerHandl
         continue;
       }
 
-      Campana_Agricola__c campana = campanaPorId.get(venta.Campana_Agricola__c);
+      Campana_Agricola__c campana = campanaByIdCache.get(
+        venta.Campana_Agricola__c
+      );
       if (campana == null || campana.Cultivo__c == null) {
         venta.Cultivo_campa_a__c = null;
         venta.Cultivo__c = null;
@@ -406,13 +505,7 @@ public without sharing class VentasInformadasTriggerHandler extends TriggerHandl
       return;
     }
 
-    Map<Id, Variedad__c> variedadPorId = new Map<Id, Variedad__c>(
-      [
-        SELECT Id, Cultivar_INASE__c, Cultivo__c
-        FROM Variedad__c
-        WHERE Id IN :variedadIds
-      ]
-    );
+    Map<Id, Variedad__c> variedadPorId = getVariedadesById(variedadIds);
 
     for (Ventas_Informadas__c venta : ventas) {
       Id lookupId = variedadLookupId(venta);
@@ -446,17 +539,10 @@ public without sharing class VentasInformadasTriggerHandler extends TriggerHandl
       }
     }
 
-    Map<Id, Variedad__c> variedadPorId = variedadIds.isEmpty()
-      ? new Map<Id, Variedad__c>()
-      : new Map<Id, Variedad__c>(
-          [
-            SELECT Id, Cultivo__c, Cultivo__r.Name, Name
-            FROM Variedad__c
-            WHERE Id IN :variedadIds
-          ]
-        );
+    Map<Id, Variedad__c> variedadPorId = getVariedadesById(variedadIds);
 
     Set<String> cultivaresTexto = new Set<String>();
+    Set<String> cultivaresTextoFaltantes = new Set<String>();
     for (Ventas_Informadas__c venta : ventas) {
       if (!debeValidarCultivo(venta, oldMap)) {
         continue;
@@ -465,19 +551,29 @@ public without sharing class VentasInformadasTriggerHandler extends TriggerHandl
         variedadLookupId(venta) == null && String.isNotBlank(venta.Variedad__c)
       ) {
         cultivaresTexto.add(venta.Variedad__c);
+        if (!cultivaresValidacionConsultados.contains(venta.Variedad__c)) {
+          cultivaresTextoFaltantes.add(venta.Variedad__c);
+        }
       }
     }
 
-    Map<String, Variedad__c> variedadPorCultivar = new Map<String, Variedad__c>();
-    if (!cultivaresTexto.isEmpty()) {
+    if (!cultivaresTextoFaltantes.isEmpty()) {
       for (Variedad__c variedad : [
         SELECT Id, Cultivo__c, Name, Cultivar_INASE__c
         FROM Variedad__c
-        WHERE Cultivar_INASE__c IN :cultivaresTexto
+        WHERE Cultivar_INASE__c IN :cultivaresTextoFaltantes
       ]) {
-        if (!variedadPorCultivar.containsKey(variedad.Cultivar_INASE__c)) {
-          variedadPorCultivar.put(variedad.Cultivar_INASE__c, variedad);
+        if (!variedadByCultivarCache.containsKey(variedad.Cultivar_INASE__c)) {
+          variedadByCultivarCache.put(variedad.Cultivar_INASE__c, variedad);
         }
+      }
+      cultivaresValidacionConsultados.addAll(cultivaresTextoFaltantes);
+    }
+
+    Map<String, Variedad__c> variedadPorCultivar = new Map<String, Variedad__c>();
+    for (String cv : cultivaresTexto) {
+      if (variedadByCultivarCache.containsKey(cv)) {
+        variedadPorCultivar.put(cv, variedadByCultivarCache.get(cv));
       }
     }
 
@@ -534,8 +630,6 @@ public without sharing class VentasInformadasTriggerHandler extends TriggerHandl
     Map<Id, Ventas_Informadas__c> oldMap
   ) {
     List<Ventas_Informadas__c> paraProducto = new List<Ventas_Informadas__c>();
-    Set<String> cultivares = new Set<String>();
-    Set<String> categorias = new Set<String>();
 
     for (Ventas_Informadas__c venta : ventas) {
       Ventas_Informadas__c oldV = oldMap != null &&
@@ -546,20 +640,30 @@ public without sharing class VentasInformadasTriggerHandler extends TriggerHandl
         continue;
       }
       paraProducto.add(venta);
-      if (String.isNotBlank(venta.Variedad__c)) {
-        cultivares.add(venta.Variedad__c);
-      }
-      if (String.isNotBlank(venta.Categoria__c)) {
-        categorias.add(venta.Categoria__c);
-      }
     }
 
     if (paraProducto.isEmpty()) {
       return;
     }
 
-    Map<String, Id> productoPorClave = new Map<String, Id>();
-    if (!cultivares.isEmpty() && !categorias.isEmpty()) {
+    Set<String> cultivaresFaltantes = new Set<String>();
+    Set<String> categoriasFaltantes = new Set<String>();
+    Set<String> clavesPendientes = new Set<String>();
+    for (Ventas_Informadas__c venta : paraProducto) {
+      if (
+        String.isBlank(venta.Variedad__c) || String.isBlank(venta.Categoria__c)
+      ) {
+        continue;
+      }
+      String clave = claveProducto(venta.Variedad__c, venta.Categoria__c);
+      if (!clavesProductoSfConsultadas.contains(clave)) {
+        clavesPendientes.add(clave);
+        cultivaresFaltantes.add(venta.Variedad__c);
+        categoriasFaltantes.add(venta.Categoria__c);
+      }
+    }
+
+    if (!cultivaresFaltantes.isEmpty() && !categoriasFaltantes.isEmpty()) {
       for (Product2 producto : [
         SELECT
           Id,
@@ -569,8 +673,8 @@ public without sharing class VentasInformadasTriggerHandler extends TriggerHandl
           Cultivo__r.Unidad_de_Medida_Por_Defecto__c
         FROM Product2
         WHERE
-          Cultivar_Inase__c IN :cultivares
-          AND Categoria__c IN :categorias
+          Cultivar_Inase__c IN :cultivaresFaltantes
+          AND Categoria__c IN :categoriasFaltantes
           AND Family = 'Semilla Fiscalizada'
           AND IsActive = TRUE
       ]) {
@@ -579,12 +683,13 @@ public without sharing class VentasInformadasTriggerHandler extends TriggerHandl
           producto.Cultivo__r.Unidad_de_Medida_Por_Defecto__c ==
           producto.Unidad_de_Medida__c
         ) {
-          productoPorClave.put(
+          productoSfByClaveCache.put(
             claveProducto(producto.Cultivar_Inase__c, producto.Categoria__c),
             producto.Id
           );
         }
       }
+      clavesProductoSfConsultadas.addAll(clavesPendientes);
     }
 
     for (Ventas_Informadas__c venta : paraProducto) {
@@ -594,7 +699,7 @@ public without sharing class VentasInformadasTriggerHandler extends TriggerHandl
         venta.Producto__c = null;
         continue;
       }
-      venta.Producto__c = productoPorClave.get(
+      venta.Producto__c = productoSfByClaveCache.get(
         claveProducto(venta.Variedad__c, venta.Categoria__c)
       );
     }

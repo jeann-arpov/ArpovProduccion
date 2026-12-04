@@ -284,8 +284,6 @@ public without sharing class lwcVentasImportFromExcel {
             for(Map<String,Object> fileRow : fileRows){
                 fileRow.remove('Error'); 
 
-                System.debug(fileRow.get('Fecha_de_Facturacion__c'));
-
                 Date d;
                 try {
                     Object fechaRaw = fileRow.get('Fecha_de_Facturacion__c');
@@ -404,11 +402,20 @@ public without sharing class lwcVentasImportFromExcel {
                 cuitCache.accountsById
             );
 
-            // #4129: sin bypass (ver VentasInformadasTriggerHandler). El LIKE acotado
-            // en VentasInformadasCuitResolver alcanza para quedar bajo 101.
-             List<Database.SaveResult> svrs = persist == true
-                 ? Utils.insertList(ventasInformadasAInsertar, false)
-                 : new List<Database.SaveResult>();
+            // #4129: diferir reenlace de NCs huérfanas al final del insert masivo
+            // para evitar ejecutarlo 1 vez por cada chunk de 200 registros.
+             List<Database.SaveResult> svrs;
+             if (persist == true) {
+                 Boolean prevBypassReenlace = VentasInformadasNcOrigenUtil.bypassReenlace;
+                 VentasInformadasNcOrigenUtil.bypassReenlace = true;
+                 try {
+                     svrs = Utils.insertList(ventasInformadasAInsertar, false);
+                 } finally {
+                     VentasInformadasNcOrigenUtil.bypassReenlace = prevBypassReenlace;
+                 }
+             } else {
+                 svrs = new List<Database.SaveResult>();
+             }
              integer offset = 0;
              for(Integer i=0;i<todasVentas.size();i++){
                  if(fileRows[i].containsKey('Error')){
@@ -448,8 +455,21 @@ public without sharing class lwcVentasImportFromExcel {
                     }
                 }
                 Utils.deleteList(ventasToDelete, false);
-             }else if (!hayError && attachFile == true) {
-                adjuntarArchivoAlLote(lote.Id, base64Data, fileTitle);
+             }else {
+                 if (persist == true) {
+                     List<Ventas_Informadas__c> ventasInsertadas = new List<Ventas_Informadas__c>();
+                     for (Ventas_Informadas__c venta : ventasInformadasAInsertar) {
+                         if (venta.Id != null) {
+                             ventasInsertadas.add(venta);
+                         }
+                     }
+                     if (!ventasInsertadas.isEmpty()) {
+                         VentasInformadasTriggerHandler.reenlazarNcsSiHayFcs(ventasInsertadas);
+                     }
+                 }
+                 if (!hayError && attachFile == true) {
+                     adjuntarArchivoAlLote(lote.Id, base64Data, fileTitle);
+                 }
              }
 
              if(fileRows.size() > 0){
