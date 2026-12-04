@@ -11,6 +11,7 @@
         <members>VentasInformadasCuitResolver</members>
         <members>VentasInformadasCuitResolver_TEST</members>
         <members>VentasInformadasDuplicateUtil</members>
+        <members>VentasInformadasDuplicateUtilTest</members>
         <members>VentasInformadasTriggerHandler</members>
         <members>lwcVentasImportFromExcel</members>
         <name>ApexClass</name>
