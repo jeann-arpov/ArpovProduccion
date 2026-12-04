@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>BatchApexProcesaVentasInformadas</members>
+        <members>CrearVentaController</members>
+        <members>CrearVentaControllerTest</members>
+        <members>CrearVentaInformadaLWCController</members>
+        <members>Test_UtilsVentas</members>
+        <members>UtilsVentas</members>
+        <members>VentaNeogenAca</members>
+        <members>VentasInformadasCuitResolver</members>
+        <members>VentasInformadasCuitResolver_TEST</members>
+        <members>VentasInformadasDuplicateUtil</members>
+        <members>VentasInformadasDuplicateUtilTest</members>
+        <members>VentasInformadasTriggerHandler</members>
+        <members>VentasInformadasTriggerHandlerTest</members>
+        <members>lwcVentasImportFromExcel</members>
+        <name>ApexClass</name>
+    </types>
+    <version>68.0</version>
+</Package>

@@ -74,4 +74,70 @@ private class VentasInformadasDuplicateUtilTest {
         otra = [SELECT Resultado__c FROM Ventas_Informadas__c WHERE Id = :otra.Id];
         System.assertNotEquals(VentasInformadasDuplicateUtil.MSG_DUPLICADO, otra.Resultado__c);
     }
+
+    @IsTest
+    static void marcaCruzadoNeogenAcaVsGdm() {
+        Test_TestUtils.disableFlows();
+
+        Account gdm = Test_TestUtils.crearObtentor(false);
+        gdm.Clave_Unica__c = 'gdm-dup-se332';
+        gdm.Id_Obtentor__c = '85';
+        gdm.N_CUIT__c = '30616275905';
+        gdm.Nombre_Obtentor__c = 'GDM';
+        insert gdm;
+
+        Cultivo__c soja = Test_TestUtils.crearCultivo('SOJA', 75);
+        Variedad__c variedad = new Variedad__c(
+            Name = 'NEO 47',
+            Cultivar_INASE__c = 'NEO 47',
+            Cultivo__c = soja.Id,
+            Obtentor_Comercializa__c = gdm.Id
+        );
+        insert variedad;
+
+        insert new Ventas_Informadas__c(
+            CUIT_Originante__c = '30616275905',
+            CUIT_Destinatario__c = '33693450239',
+            Variedad__c = 'NEO 47',
+            Cantidad_de_Bolsas__c = 1000,
+            Campana_de_Ventas__c = '2025',
+            Categoria__c = 'Original o Fundadora',
+            N_de_Comprobante__c = 'GDM-1'
+        );
+
+        Ventas_Informadas__c deAca = new Ventas_Informadas__c(
+            CUIT_Originante__c = '30500120882',
+            CUIT_Destinatario__c = '33693450239',
+            Variedad__c = 'NEO 47',
+            Cantidad_de_Bolsas__c = 1000,
+            Campana_de_Ventas__c = '2025',
+            Categoria__c = 'Original o Fundadora'
+        );
+
+        Test.startTest();
+        VentasInformadasDuplicateUtil.marcarDuplicadoCruzadoNeogen(
+            new List<Ventas_Informadas__c>{ deAca }
+        );
+        Test.stopTest();
+
+        System.assertEquals(
+            VentasInformadasDuplicateUtil.MSG_DUPLICADO,
+            deAca.Resultado__c,
+            'SE-332: A.C.A no duplica la venta que ya informó GDM.'
+        );
+        System.assertEquals('Preprocesado', deAca.Estado__c);
+    }
+
+    @IsTest
+    static void bordesNulosYVacios() {
+        Test_TestUtils.disableFlows();
+        System.assertEquals(null, VentasInformadasDuplicateUtil.key(null));
+        VentasInformadasDuplicateUtil.marcarDuplicados(null);
+        VentasInformadasDuplicateUtil.marcarDuplicados(new List<Ventas_Informadas__c>());
+        VentasInformadasDuplicateUtil.marcarDuplicadoCruzadoNeogen(null);
+        VentasInformadasDuplicateUtil.marcarDuplicadoCruzadoNeogen(new List<Ventas_Informadas__c>());
+        VentasInformadasDuplicateUtil.marcarDuplicadoCruzadoNeogen(
+            new List<Ventas_Informadas__c>{ new Ventas_Informadas__c() }
+        );
+    }
 }
