@@ -186,6 +186,9 @@ public with sharing class ConvertirVentasInformadasResumenUtil {
         }
     }
 
+    @TestVisible
+    private static Map<Id, Product2> productoUnidadCache = new Map<Id, Product2>();
+
     /**
      * Calcula Cantidad_Bolsas_40__c desde kilos (misma regla que el preproceso) cuando aún es null.
      * Kilos &lt; 20 → 0 sin producto. Con producto → round(kilos / unidad).
@@ -195,7 +198,7 @@ public with sharing class ConvertirVentasInformadasResumenUtil {
             return;
         }
 
-        Set<Id> productoIds = new Set<Id>();
+        Set<Id> productoIdsFaltantes = new Set<Id>();
         for (Ventas_Informadas__c vi : ventas) {
             if (vi == null || vi.Cantidad_Bolsas_40__c != null) {
                 continue;
@@ -208,25 +211,31 @@ public with sharing class ConvertirVentasInformadasResumenUtil {
                 vi.Cantidad_Bolsas_40__c = 0;
                 continue;
             }
-            if (vi.Producto__c != null) {
-                productoIds.add(vi.Producto__c);
+            if (vi.Producto__c != null && !productoUnidadCache.containsKey(vi.Producto__c)) {
+                productoIdsFaltantes.add(vi.Producto__c);
             }
         }
 
-        Map<Id, Product2> productosById = new Map<Id, Product2>();
-        if (!productoIds.isEmpty()) {
-            productosById = new Map<Id, Product2>([
+        if (!productoIdsFaltantes.isEmpty()) {
+            for (Product2 p : [
                 SELECT Id, Unidad_de_Medida__c
                 FROM Product2
-                WHERE Id IN :productoIds
-            ]);
+                WHERE Id IN :productoIdsFaltantes
+            ]) {
+                productoUnidadCache.put(p.Id, p);
+            }
+            for (Id pid : productoIdsFaltantes) {
+                if (!productoUnidadCache.containsKey(pid)) {
+                    productoUnidadCache.put(pid, null);
+                }
+            }
         }
 
         for (Ventas_Informadas__c vi : ventas) {
             if (vi == null || vi.Cantidad_Bolsas_40__c != null || vi.Producto__c == null) {
                 continue;
             }
-            Product2 producto = productosById.get(vi.Producto__c);
+            Product2 producto = productoUnidadCache.get(vi.Producto__c);
             Decimal qty = unidadMedidaAQty(producto != null ? producto.Unidad_de_Medida__c : null);
             if (qty == null) {
                 continue;

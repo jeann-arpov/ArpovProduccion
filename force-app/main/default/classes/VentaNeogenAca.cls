@@ -16,6 +16,7 @@ public class VentaNeogenAca {
     private static Map<String, String> cultivoPorVariedad = new Map<String, String>();
     private static Set<Id> cuentasCargadas = new Set<Id>();
     private static Set<String> variedadesCargadas = new Set<String>();
+    private static Set<Id> variedadIdsCargadas = new Set<Id>();
 
     public static Boolean esAca(String cuit) {
         return CrearVentaInformadaLWCController.limpiarCuit(cuit) == CUIT_ACA;
@@ -63,9 +64,10 @@ public class VentaNeogenAca {
         }
 
         cultivares.removeAll(variedadesCargadas);
+        variedadIds.removeAll(variedadIdsCargadas);
         if (!cultivares.isEmpty() || !variedadIds.isEmpty()) {
             for (Variedad__c variedad : [
-                SELECT Cultivar_INASE__c, Cultivo__r.Name
+                SELECT Id, Cultivar_INASE__c, Cultivo__r.Name
                 FROM Variedad__c
                 WHERE Cultivar_INASE__c IN :cultivares OR Id IN :variedadIds
             ]) {
@@ -75,6 +77,7 @@ public class VentaNeogenAca {
                 }
             }
             variedadesCargadas.addAll(cultivares);
+            variedadIdsCargadas.addAll(variedadIds);
         }
     }
 
