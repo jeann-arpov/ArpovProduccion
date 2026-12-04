@@ -523,7 +523,7 @@ private class VentasInformadasTriggerHandlerTest {
             .getRecordTypeId();
         Account destinatario = new Account(
             Name = 'DEST BYPASS CUIT',
-            N_CUIT__c = '23202099320',
+            N_CUIT__c = '23202099319',
             Type = 'Productor',
             RecordTypeId = rtProd
         );
