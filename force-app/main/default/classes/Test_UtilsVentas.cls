@@ -590,7 +590,7 @@ private class Test_UtilsVentas {
         insert new List<Comportamiento_Segun_Rol_Ventas__c>{
             new Comportamiento_Segun_Rol_Ventas__c(
                 Name = 'SE332-PROPIA',
-                Tipo_de_Producto__c = 'Semilla Fiscalizada',
+                Tipo_de_Producto__c = 'Regalía Comercial',
                 Categoria__c = 'Original',
                 Rol_Destinatario__c = 'Productor',
                 Rol_Originante__c = 'Obtentor',
@@ -599,7 +599,7 @@ private class Test_UtilsVentas {
             ),
             new Comportamiento_Segun_Rol_Ventas__c(
                 Name = 'SE332-NO-PROPIA',
-                Tipo_de_Producto__c = 'Semilla Fiscalizada',
+                Tipo_de_Producto__c = 'Regalía Comercial',
                 Categoria__c = 'Original',
                 Rol_Destinatario__c = 'Productor',
                 Rol_Originante__c = 'Obtentor',
@@ -608,21 +608,53 @@ private class Test_UtilsVentas {
             )
         };
 
+        Date hoySe332 = Date.today();
+        Date mananaSe332 = hoySe332.addDays(1);
+        Campana_Agricola__c campanaSe332 = Test_TestUtils.crearCampanaAgricola(
+            '2026', soja, hoySe332, mananaSe332, '2026 - Test SE332'
+        );
+
         Venta__c deAca = new Venta__c(
             Producto__c = producto.Id,
+            Campana_Agricola__c = campanaSe332.Id,
+            Cultivo__c = soja.Id,
+            Cantidad__c = 1,
             Originante__c = aca.Id,
             Destinatario__c = otro.Id,
-            Tipo_de_Producto__c = 'Semilla Fiscalizada',
-            Categoria__c = 'Original',
             Rol_Originante__c = 'Obtentor',
             Rol_Destinatario__c = 'Productor'
         );
-        Venta__c deOtro = deAca.clone(false, true, false, false);
-        deOtro.Originante__c = otro.Id;
+        insert deAca;
 
-        UtilsVentas.setTipoDeVenta(new List<Venta__c>{ deAca, deOtro });
+        Venta__c deOtro = new Venta__c(
+            Producto__c = producto.Id,
+            Campana_Agricola__c = campanaSe332.Id,
+            Cultivo__c = soja.Id,
+            Cantidad__c = 1,
+            Originante__c = otro.Id,
+            Destinatario__c = otro.Id,
+            Rol_Originante__c = 'Obtentor',
+            Rol_Destinatario__c = 'Productor'
+        );
+        insert deOtro;
 
-        System.assertEquals('Venta', deAca.Tipo_de_Venta__c, 'SE-332: A.C.A acredita como GDM');
-        System.assertEquals('C', deOtro.Tipo_de_Venta__c, 'Otro obtentor sigue como variedad no propia');
+        List<Venta__c> ventasSe332 = [
+            SELECT Id, Producto__c, Originante__c, Destinatario__c,
+                   Tipo_de_Producto__c, Categoria__c,
+                   Rol_Originante__c, Rol_Destinatario__c, Tipo_de_Venta__c
+            FROM Venta__c
+            WHERE Id IN :new List<Id>{ deAca.Id, deOtro.Id }
+        ];
+
+        UtilsVentas.setTipoDeVenta(ventasSe332);
+
+        Venta__c deAcaResult;
+        Venta__c deOtroResult;
+        for (Venta__c v : ventasSe332) {
+            if (v.Id == deAca.Id) deAcaResult = v;
+            if (v.Id == deOtro.Id) deOtroResult = v;
+        }
+        System.assertEquals('Venta', deAcaResult.Tipo_de_Venta__c, 'SE-332: A.C.A acredita como GDM');
+        System.assertEquals('C', deOtroResult.Tipo_de_Venta__c, 'Otro obtentor sigue como variedad no propia');
     }
 }
