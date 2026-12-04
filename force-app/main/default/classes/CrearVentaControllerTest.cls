@@ -1745,11 +1745,12 @@ public class CrearVentaControllerTest {
     otro.Clave_Unica__c = 'otro-portal-se332';
     insert otro;
 
-    Cultivo__c soja = Test_TestUtils.crearCultivo('Autógama', 75);
+    Cultivo__c soja = Test_TestUtils.crearCultivo('Autogama-soja-se332', 75);
     soja.Name = 'SOJA';
-    Cultivo__c trigo = Test_TestUtils.crearCultivo('Autógama', 75);
+    update soja;
+    Cultivo__c trigo = Test_TestUtils.crearCultivo('Autogama-trigo-se332', 75);
     trigo.Name = 'TRIGO';
-    update new List<Cultivo__c>{ soja, trigo };
+    update trigo;
 
     Pricebook2 lista = new Pricebook2(Name = 'Lista de Precios Sembrá Evolución', IsActive = true);
     insert lista;

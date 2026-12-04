@@ -562,23 +562,23 @@ private class Test_UtilsVentas {
 
     @isTest
     static void acaNeogenSojaUsaLaReglaDeVariedadPropia() {
-        Account gdm = Test_TestUtils.crearObtentor();
+        Account gdm = Test_TestUtils.crearObtentor(false);
         gdm.Clave_Unica__c = 'gdm-85-se332';
         gdm.Id_Obtentor__c = '85';
         gdm.N_CUIT__c = '30616275905';
-        update gdm;
+        insert gdm;
 
-        Account aca = Test_TestUtils.crearObtentor();
+        Account aca = Test_TestUtils.crearObtentor(false);
         aca.Clave_Unica__c = 'aca-se332';
         aca.N_CUIT__c = '30500120882';
         aca.Id_Obtentor__c = '26';
-        update aca;
+        insert aca;
 
-        Account otro = Test_TestUtils.crearObtentor();
+        Account otro = Test_TestUtils.crearObtentor(false);
         otro.Clave_Unica__c = 'otro-se332';
-        otro.N_CUIT__c = '30111111117';
+        otro.N_CUIT__c = '33693450239';
         otro.Id_Obtentor__c = '77';
-        update otro;
+        insert otro;
 
         Cultivo__c soja = Test_TestUtils.crearCultivo('SOJA', 75);
         Product2 producto = Test_TestUtils.crearProducto(
