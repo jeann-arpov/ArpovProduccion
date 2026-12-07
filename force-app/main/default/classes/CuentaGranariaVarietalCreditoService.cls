@@ -36,6 +36,7 @@ public without sharing class CuentaGranariaVarietalCreditoService {
   private static final String ORIGEN_BOLSATECH = 'BolsaTech';
   private static final String ORIGEN_COMPRA_SF = 'Compra SF';
   private static final String ORIGEN_COMPRA_HT = 'Compra HT';
+  private static final String ETAPA_RECIBIDA = 'Recibida';
   private static final String TIPO_COMPRA_FUTURA = 'Futura';
   private static final Set<String> ORIGENES_CREDITO = new Set<String>{
     ORIGEN_COMPRA_SF,
@@ -729,8 +730,9 @@ public without sharing class CuentaGranariaVarietalCreditoService {
 
   /**
    * Crédito por variedad: suma la cantidad con signo de las Toneladas de
-   * crédito (Compra SF / Compra HT) de la campaña, incluyendo las que viven
-   * en la CG HT. SE-392: no cuenta 'Cancelada por NC' ni las NC 'Aplicadas'.
+   * crédito (Compra SF / Compra HT / Cesión entrante Recibida) de la campaña,
+   * incluyendo las que viven en la CG HT. SE-392: no cuenta 'Cancelada por NC'
+   * ni las NC 'Aplicadas'.
    */
   private static Map<Id, Decimal> calcularCreditoPorVariedad(
     Id productorId,
@@ -745,14 +747,15 @@ public without sharing class CuentaGranariaVarietalCreditoService {
         Productor__c = :productorId
         AND Cultivo__c = :cultivoId
         AND Campania__c = :campanaId
-        AND Origen__c IN :ORIGENES_CREDITO
         AND Variedad__c != NULL
         AND ((Origen__c = :ORIGEN_COMPRA_SF
         AND Etapa__c != 'Pendiente')
         OR (Origen__c = :ORIGEN_COMPRA_HT
         AND Etapa__c IN :ETAPAS_VARIETALES
         AND (HT_Id__r.Linea_de_Compra_HT__r.Tipo_de_Compra__c != :TIPO_COMPRA_FUTURA
-        OR Fecha_Inicio__c <= TODAY)))
+        OR Fecha_Inicio__c <= TODAY))
+        OR (Origen__c = :ORIGEN_CESION
+        AND Etapa__c = :ETAPA_RECIBIDA))
     ]) {
       Decimal toneladas = tn.Cantidad_con_Signo__c != null
         ? tn.Cantidad_con_Signo__c

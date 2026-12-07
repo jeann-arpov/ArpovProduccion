@@ -47,6 +47,8 @@ public without sharing class ToneladaTriggerHandler {
       newToneladas
     );
 
+    recalcularCreditosPorCesion(newToneladas, null);
+
     Set<Id> toneladasIds = new Set<Id>();
     Set<Id> toneladasConMbt = new Set<Id>();
     for (Tonelada__c tn : newToneladas) {
@@ -211,6 +213,8 @@ public without sharing class ToneladaTriggerHandler {
       }
     }
 
+    recalcularCreditosPorCesion(newToneladas, oldMap);
+
     ejecutarReprocesamiento(toneladasAReprocesar);
 
     Set<Id> toneladasParaSyncMbt = new Set<Id>();
@@ -358,6 +362,61 @@ public without sharing class ToneladaTriggerHandler {
   @TestVisible
   private static void resetReprocesamientosForTest() {
     reprocesamientosEjecutados = 0;
+  }
+
+  /**
+   * SE-413: recalcula el crédito varietal de los productores afectados por una
+   * cesión (Origen 'Cesión HT'). Cubre tanto el cedente (Tonelada Cedida,
+   * Signo -1) como el destinatario (Recibida, Signo +1).
+   *
+   * La campaña la asigna un flow after-save, por lo que en afterInsert la
+   * Tonelada puede llegar sin Campania__c; el recálculo efectivo ocurre en
+   * afterUpdate, cuando cambia la campaña o la Cuenta_Granaria__c.
+   *
+   * Deduplica por productor|cultivo|campaña y solo dispara ante cambios en
+   * campos que afectan el saldo (no ante cualquier update).
+   */
+  private static void recalcularCreditosPorCesion(
+    List<Tonelada__c> nuevas,
+    Map<Id, Tonelada__c> oldMap
+  ) {
+    Set<String> claves = new Set<String>();
+    for (Tonelada__c tn : nuevas) {
+      if (
+        tn.Origen__c != 'Cesión HT' ||
+        tn.Productor__c == null ||
+        tn.Cultivo__c == null ||
+        tn.Campania__c == null
+      ) {
+        continue;
+      }
+      Tonelada__c old = oldMap != null ? oldMap.get(tn.Id) : null;
+      Boolean cambioSaldo =
+        old == null ||
+        tn.Campania__c != old.Campania__c ||
+        tn.Cuenta_Granaria__c != old.Cuenta_Granaria__c ||
+        tn.Etapa__c != old.Etapa__c ||
+        tn.Signo__c != old.Signo__c ||
+        tn.Cantidad__c != old.Cantidad__c ||
+        tn.Fecha_Inicio__c != old.Fecha_Inicio__c;
+      if (cambioSaldo) {
+        claves.add(
+          String.valueOf(tn.Productor__c) +
+            '|' +
+            String.valueOf(tn.Cultivo__c) +
+            '|' +
+            String.valueOf(tn.Campania__c)
+        );
+      }
+    }
+    for (String clave : claves) {
+      List<String> partes = clave.split('\\|');
+      CuentaGranariaVarietalCreditoService.recalcularCreditos(
+        partes[0],
+        partes[1],
+        partes[2]
+      );
+    }
   }
 
   /**
