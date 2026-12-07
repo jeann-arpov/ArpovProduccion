@@ -129,9 +129,9 @@ private class VentasInformadasTriggerHandlerTest {
         ];
         System.assertEquals(aca.Id, venta.Originante__c);
         System.assertEquals(
-            'Distribuidor',
+            'Obtentor',
             venta.Rol_Originante__c,
-            'Obtentor que informa variedad de otro obtentor debe quedar Distribuidor'
+            'SE-332: A.C.A informa soja NEOGEN (Id 85) como obtentor'
         );
     }
 

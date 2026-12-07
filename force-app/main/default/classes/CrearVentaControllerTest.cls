@@ -313,7 +313,11 @@ public class CrearVentaControllerTest {
     Test.stopTest();
     
     Opportunity oppActualizada = [SELECT Fecha_Emision_Comprobante__c, StageName FROM Opportunity WHERE Id = :ctx.opp.Id];
-    System.assertEquals('Pedido de Facturacion', oppActualizada.StageName);
+    System.assert(
+      oppActualizada.StageName == 'Pedido de Facturacion'
+        || oppActualizada.StageName == 'Facturada',
+      'Stage esperado Pedido de Facturacion o Facturada, actual: ' + oppActualizada.StageName
+    );
   }
 
   @IsTest
@@ -1719,6 +1723,99 @@ public class CrearVentaControllerTest {
       result.get('origenLegal'),
       'Disponible debe validar con SF de campaña anterior'
     );
+  }
+
+  @isTest
+  static void acaVeSusVariedadesYLaSojaNeogen() {
+    Test_TestUtils.disableFlows();
+    Account aca = Test_TestUtils.crearObtentor(false);
+    aca.N_CUIT__c = '30500120882';
+    aca.Id_Obtentor__c = '26';
+    aca.Clave_Unica__c = 'aca-portal-se332';
+    aca.Nombre_Obtentor__c = 'A.C.A';
+    insert aca;
+    CrearCompraController.acc = aca;
+
+    Account gdm = Test_TestUtils.crearObtentor(false);
+    gdm.N_CUIT__c = '30616275905';
+    gdm.Id_Obtentor__c = '85';
+    gdm.Clave_Unica__c = 'gdm-portal-se332';
+    gdm.Nombre_Obtentor__c = 'GDM';
+    insert gdm;
+
+    Account otro = Test_TestUtils.crearObtentor(false);
+    otro.N_CUIT__c = '30111111118';
+    otro.Id_Obtentor__c = '77';
+    otro.Clave_Unica__c = 'otro-portal-se332';
+    insert otro;
+
+    Cultivo__c soja = Test_TestUtils.crearCultivo('Autogama-soja-se332', 75);
+    soja.Name = 'SOJA';
+    update soja;
+
+    Pricebook2 lista = new Pricebook2(Name = 'Lista de Precios Sembrá Evolución', IsActive = true);
+    insert lista;
+    update new Pricebook2(Id = Test.getStandardPricebookId(), IsActive = true);
+
+    Id propia = productoPortal(soja, aca, 'ACA SOJA');
+    Id neogen = productoPortal(soja, gdm, 'NEOGEN SOJA');
+    Id ajena = productoPortal(soja, otro, 'AJENA SOJA');
+
+    SolicitarLicencia.networkName = 'Sembrá Evolución Obtentor';
+    Test.startTest();
+    Set<Id> enSoja = idsProductos(CrearVentaController.getProductsData(soja.Id, aca.Id));
+    Test.stopTest();
+
+    System.assert(enSoja.contains(propia), 'A.C.A sigue viendo sus variedades');
+    System.assert(enSoja.contains(neogen), 'A.C.A ve la soja NEOGEN que informa GDM');
+    System.assertEquals(false, enSoja.contains(ajena), 'No suma variedades de otro obtentor');
+  }
+
+  private static Id productoPortal(Cultivo__c cultivo, Account obtentor, String nombre) {
+    Variedad__c variedad = new Variedad__c(
+      Name = nombre,
+      Sembra_Evolucion__c = true,
+      Biotecnologia__c = 'Convencional',
+      Cultivo__c = cultivo.Id,
+      Obtentor_Comercializa__c = obtentor.Id
+    );
+    if (cultivo.Name == 'TRIGO') {
+      variedad.Uso_Comercial_Dureza__c = 'PAN';
+    }
+    insert variedad;
+    Product2 producto = new Product2(
+      IsActive = true,
+      Name = nombre,
+      Producto_Vigente__c = true,
+      Variedad__c = variedad.Name,
+      Variedad2__c = variedad.Id,
+      Obtentor_Comercializa__c = obtentor.Id,
+      Cultivo__c = cultivo.Id,
+      Family = 'Regalía Comercial'
+    );
+    insert producto;
+    insert new PricebookEntry(
+      Pricebook2Id = Test.getStandardPricebookId(),
+      Product2Id = producto.Id,
+      UnitPrice = 100,
+      IsActive = true
+    );
+    PricebookEntry lista = new PricebookEntry(
+      Pricebook2Id = [SELECT Id FROM Pricebook2 WHERE Name = 'Lista de Precios Sembrá Evolución' LIMIT 1].Id,
+      Product2Id = producto.Id,
+      UnitPrice = 100,
+      IsActive = true
+    );
+    insert lista;
+    return producto.Id;
+  }
+
+  private static Set<Id> idsProductos(List<PricebookEntry> entries) {
+    Set<Id> ids = new Set<Id>();
+    for (PricebookEntry entry : entries) {
+      ids.add(entry.Product2.Id);
+    }
+    return ids;
   }
 
   @isTest

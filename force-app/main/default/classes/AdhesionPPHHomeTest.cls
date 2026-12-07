@@ -102,4 +102,44 @@ public class AdhesionPPHHomeTest {
 
         System.assert(AdhesionPPHHome.getTycPorParametro(new Set<Id>(), true).isEmpty());
     }
+
+    @isTest static void testPriorizaPlanAvanzadoSobreBorrador() {
+        Account productor = Test_TestUtils.crearProductor();
+
+        Cultivo__c cultivo = Test_TestUtils.crearCultivo('SOJA', 75, false);
+        cultivo.Sembra_Evolucion__c = true;
+        insert cultivo;
+
+        Parametro_PPH__c param = new Parametro_PPH__c(
+            Name = 'Plan de Siembra 2026/2027 - SOJA',
+            Cultivo__c = cultivo.Id,
+            Fecha_Inicio_Adhesion_PPH__c = Date.today(),
+            Fecha_Fin_Adhesion_PPH__c = Date.today().addMonths(2)
+        );
+        insert param;
+
+        Plan_de_Siembra__c adherido = new Plan_de_Siembra__c(
+            Productor__c = productor.Id,
+            Parametro_PPH__c = param.Id,
+            Estado__c = 'Adherido',
+            Version__c = 'Original',
+            Name = param.Name + ' ' + productor.N_CUIT__c + ' Original'
+        );
+        Plan_de_Siembra__c borrador = new Plan_de_Siembra__c(
+            Productor__c = productor.Id,
+            Parametro_PPH__c = param.Id,
+            Estado__c = 'En Preparación',
+            Version__c = 'Original',
+            Name = param.Name + ' ' + productor.N_CUIT__c + ' Original'
+        );
+        insert new List<Plan_de_Siembra__c>{ adherido, borrador };
+
+        List<AdhesionPPHHome.CultivoParametro> results = AdhesionPPHHome.getLoadData();
+        System.assertEquals(1, results.size());
+        System.assertEquals(
+            adherido.Id,
+            results[0].parametros[0].planSiembra.Id,
+            'Debe mostrar el plan Adherido y no el borrador duplicado'
+        );
+    }
 }

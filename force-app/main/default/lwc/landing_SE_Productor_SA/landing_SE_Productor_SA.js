@@ -378,9 +378,11 @@ export default class Landing_SE_Productor_SA extends NavigationMixin(LightningEl
     }
 
     goPph(event) {
+        if (this.navigatingPph) return;
         const id = event.currentTarget.dataset.id;
         const crop = this.crops.find((c) => c.id === id);
         if (!crop) return;
+        this.navigatingPph = true;
         if (crop.isAdherir) {
             this[NavigationMixin.Navigate]({
                 type: 'standard__webPage',

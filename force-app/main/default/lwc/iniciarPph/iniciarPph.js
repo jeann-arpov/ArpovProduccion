@@ -71,6 +71,8 @@ export default class IniciarPph extends NavigationMixin(LightningElement) {
     }
 
     redirectAdhesion() {
+        if (this.navigating) return;
+        this.navigating = true;
         // Desde "Adherí a PPH" del Home llega el parámetro del cultivo: sigue al paso a paso.
         const recordId = new URL(window.location.href).searchParams.get('recordId');
         if (recordId) {

@@ -14,20 +14,22 @@ public without sharing class AdhesionPPH extends ApexErrorHandler {
         ];
 
     Account acc = CrearCompraController.getAccount();
+    // Serializa solicitudes concurrentes del mismo productor (doble clic, pestañas simultáneas)
+    // para evitar que dos transacciones inserten un Plan_de_Siembra__c Original a la vez.
+    List<Account> lockedAcc = [
+      SELECT Id
+      FROM Account
+      WHERE Id = :acc.Id
+      FOR UPDATE
+    ];
+
     List<Plan_de_siembra__c> planes = [
       SELECT Estado__c
       FROM Plan_de_siembra__c
       WHERE Productor__c = :acc.Id AND parametro_pph__c = :param.id
-      ORDER BY createddate DESC
+      ORDER BY createddate DESC, Id DESC
     ];
-    Plan_de_siembra__c plan;
-
-    for (Plan_de_siembra__c p : planes) {
-      if (p.Estado__c != 'Cancelado') {
-        plan = p;
-        break;
-      }
-    }
+    Plan_de_siembra__c plan = seleccionarPlanActivo(planes);
 
     //se pidio que cuando cancelan PPH que puedan volver a adherirse si se encuentran dentro del periodo de adhesion
     if (plan == null) {
@@ -51,6 +53,25 @@ public without sharing class AdhesionPPH extends ApexErrorHandler {
     System.debug(plan);
     System.debug(planes);
     return loadData(true, plan.id);
+  }
+
+  @TestVisible
+  private static Plan_de_siembra__c seleccionarPlanActivo(
+    List<Plan_de_siembra__c> planes
+  ) {
+    Plan_de_siembra__c borrador;
+    for (Plan_de_siembra__c p : planes) {
+      if (p.Estado__c == 'Cancelado') {
+        continue;
+      }
+      if (p.Estado__c != 'En Preparación') {
+        return p;
+      }
+      if (borrador == null) {
+        borrador = p;
+      }
+    }
+    return borrador;
   }
 
   private static Boolean isInPeriodoAdhesion(Parametro_PPH__c param) {
