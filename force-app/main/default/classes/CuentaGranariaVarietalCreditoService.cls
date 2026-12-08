@@ -176,7 +176,9 @@ public without sharing class CuentaGranariaVarietalCreditoService {
 
     vincularHtsAlDetalle(cgId, productorId, cultivoId, campanaId);
 
-    vincularToneladasDebitoAlDetalle(cgId);
+    if (!debitoPorVariedad.isEmpty()) {
+      vincularToneladasDebitoAlDetalle(cgId);
+    }
 
     recalcularSaldoCuenta(cgId);
 

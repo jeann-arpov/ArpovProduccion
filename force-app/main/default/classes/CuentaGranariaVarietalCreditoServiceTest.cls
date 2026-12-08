@@ -614,6 +614,86 @@ private class CuentaGranariaVarietalCreditoServiceTest {
     );
   }
 
+  /**
+   * SE-413 (CES-4b): la tonelada de cesión entrante (Origen 'Cesión HT',
+   * Etapa 'Recibida', Signo +1) del receptor suma como crédito en su variedad.
+   */
+  @isTest
+  static void testSumarCesionEntranteComoCredito() {
+    Test_TestUtils.disableFlows();
+
+    Cultivo__c cultivo = Test_TestUtils.crearCultivo('TRIGO', 1, true);
+    Campana_Agricola__c campana = Test_TestUtils.crearCampanaAgricola(
+      '2025',
+      cultivo,
+      Date.today().addDays(-10),
+      Date.today().addDays(10),
+      '2025 - TRIGO',
+      true
+    );
+    Account productor = Test_TestUtils.crearProductor();
+
+    Variedad__c variedad = new Variedad__c(
+      Name = 'TIPARECIBIDA',
+      Cultivo__c = cultivo.Id,
+      Biotecnologia__c = 'Convencional',
+      Uso_Comercial_Dureza__c = 'PAN'
+    );
+    insert variedad;
+
+    insert new Cuenta_Granaria__c(
+      Productor__c = productor.Id,
+      Campania__c = campana.Id,
+      Cultivo__c = cultivo.Id,
+      Tecnologia__c = 'RR1/RR2 - BT/Convencional',
+      Clave_Unica__c = productor.Id +
+        '|' +
+        campana.Id +
+        '|' +
+        cultivo.Id +
+        '|RR1/RR2 - BT/Convencional'
+    );
+
+    insert new Tonelada__c(
+      Productor__c = productor.Id,
+      Cultivo__c = cultivo.Id,
+      Campania__c = campana.Id,
+      Variedad__c = variedad.Id,
+      Biotecnologia__c = 'Convencional',
+      Origen__c = 'Cesión HT',
+      Cantidad__c = 20,
+      Signo__c = 1,
+      Etapa__c = 'Recibida',
+      Fecha_Inicio__c = Date.today(),
+      Fecha_Fin__c = Date.today().addDays(300)
+    );
+
+    Test.startTest();
+    CuentaGranariaVarietalCreditoService.recalcularCreditos(
+      productor.Id,
+      cultivo.Id,
+      campana.Id
+    );
+    Test.stopTest();
+
+    Detalle_Variedad_CG__c detalle = [
+      SELECT Credito_Variedad__c, Saldo_Variedad__c
+      FROM Detalle_Variedad_CG__c
+      WHERE Variedad__c = :variedad.Id
+      LIMIT 1
+    ];
+    System.assertEquals(
+      20,
+      detalle.Credito_Variedad__c,
+      'La cesión entrante (Recibida) debe sumar como crédito (CES-4b)'
+    );
+    System.assertEquals(
+      20,
+      detalle.Saldo_Variedad__c,
+      'El saldo debe reflejar el crédito de la cesión entrante'
+    );
+  }
+
   @TestSetup
   static void setup() {
     Test_TestUtils.disableFlows();
