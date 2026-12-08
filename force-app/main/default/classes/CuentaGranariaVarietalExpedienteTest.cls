@@ -51,11 +51,26 @@ private class CuentaGranariaVarietalExpedienteTest {
     );
     insert cg;
 
-    insert new Detalle_Variedad_CG__c(
+    Detalle_Variedad_CG__c subCuenta = new Detalle_Variedad_CG__c(
       Cuenta_Granaria__c = cg.Id,
       Variedad__c = variedad.Id,
       Clave_Varietal__c = cg.Id + '|' + variedad.Id,
       Saldo_Variedad__c = -20
+    );
+    insert subCuenta;
+
+    insert new Tonelada__c(
+      Productor__c = productor.Id,
+      Campania__c = campana.Id,
+      Cultivo__c = cultivo.Id,
+      Variedad__c = variedad.Id,
+      Detalle_Variedad_CG__c = subCuenta.Id,
+      Cuenta_Granaria__c = cg.Id,
+      Origen__c = 'Escáner varietal',
+      Signo__c = -1,
+      Cantidad__c = 20,
+      Etapa__c = 'Cobrada',
+      Fecha_Inicio__c = Date.today()
     );
   }
 
@@ -449,6 +464,75 @@ private class CuentaGranariaVarietalExpedienteTest {
       0,
       exps.size(),
       'No debe abrir expediente para una cuenta sin campaña'
+    );
+  }
+
+  /**
+   * SE-413 (CES-4a): una cesión sola (sin entrega de escáner/BolsaTech) no
+   * debe abrir expediente, aunque el saldo quede por debajo del umbral.
+   */
+  @isTest
+  static void testNoAbrePorCesionSola() {
+    habilitarExpedientes();
+    Cultivo__c cultivo = [SELECT Id FROM Cultivo__c LIMIT 1];
+    Campana_Agricola__c campana = [SELECT Id FROM Campana_Agricola__c LIMIT 1];
+    Account productor = [
+      SELECT Id
+      FROM Account
+      WHERE N_CUIT__c = '30502874353'
+      LIMIT 1
+    ];
+    Cuenta_Granaria__c cg = [SELECT Id FROM Cuenta_Granaria__c LIMIT 1];
+    Variedad__c variedadBase = [
+      SELECT Id, Obtentor_Comercializa__c
+      FROM Variedad__c
+      LIMIT 1
+    ];
+
+    Variedad__c variedadCesion = new Variedad__c(
+      Name = 'VARIEDAD CESION',
+      Cultivo__c = cultivo.Id,
+      Biotecnologia__c = 'Convencional',
+      Uso_Comercial_Dureza__c = 'PAN',
+      Obtentor_Comercializa__c = variedadBase.Obtentor_Comercializa__c
+    );
+    insert variedadCesion;
+
+    Detalle_Variedad_CG__c subCuenta = new Detalle_Variedad_CG__c(
+      Cuenta_Granaria__c = cg.Id,
+      Variedad__c = variedadCesion.Id,
+      Clave_Varietal__c = cg.Id + '|' + variedadCesion.Id,
+      Saldo_Variedad__c = -20
+    );
+    insert subCuenta;
+
+    insert new Tonelada__c(
+      Productor__c = productor.Id,
+      Campania__c = campana.Id,
+      Cultivo__c = cultivo.Id,
+      Variedad__c = variedadCesion.Id,
+      Detalle_Variedad_CG__c = subCuenta.Id,
+      Cuenta_Granaria__c = cg.Id,
+      Origen__c = 'Cesión HT',
+      Signo__c = -1,
+      Cantidad__c = 20,
+      Etapa__c = 'Cedida',
+      Fecha_Inicio__c = Date.today()
+    );
+
+    Test.startTest();
+    CuentaGranariaVarietalExpedienteService.abrirExpedientesVarietales();
+    Test.stopTest();
+
+    List<Expediente_de_Negativos__c> exps = [
+      SELECT Id
+      FROM Expediente_de_Negativos__c
+      WHERE Detalle_Variedad_CG__c = :subCuenta.Id
+    ];
+    System.assertEquals(
+      0,
+      exps.size(),
+      'Una cesión sola (sin entrega) no debe abrir expediente'
     );
   }
 }

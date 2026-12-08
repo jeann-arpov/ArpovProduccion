@@ -176,6 +176,8 @@ public without sharing class CuentaGranariaVarietalCreditoService {
 
     vincularHtsAlDetalle(cgId, productorId, cultivoId, campanaId);
 
+    vincularToneladasDebitoAlDetalle(cgId);
+
     recalcularSaldoCuenta(cgId);
 
     cerrarExpedientesRegularizados(aActualizar, aResetear);
@@ -288,6 +290,52 @@ public without sharing class CuentaGranariaVarietalCreditoService {
     }
     if (!htsADesvincular.isEmpty()) {
       Database.update(htsADesvincular, false);
+    }
+  }
+
+  /**
+   * SE-413 (CES-3): completa el Detalle_Variedad_CG__c de las Toneladas de
+   * débito (Escáner varietal / Cesión HT / BolsaTech) de la CG, para que el
+   * expediente las pueda vincular al abrir (vincularToneladasAExpedientes
+   * vincula por Detalle). Mapea por Variedad__c hacia la sub-cuenta.
+   */
+  public static void vincularToneladasDebitoAlDetalle(Id cgId) {
+    Map<Id, Id> detallePorVariedad = new Map<Id, Id>();
+    for (Detalle_Variedad_CG__c sc : [
+      SELECT Id, Variedad__c
+      FROM Detalle_Variedad_CG__c
+      WHERE Cuenta_Granaria__c = :cgId
+    ]) {
+      detallePorVariedad.put(sc.Variedad__c, sc.Id);
+    }
+    if (detallePorVariedad.isEmpty()) {
+      return;
+    }
+
+    List<Tonelada__c> aVincular = new List<Tonelada__c>();
+    for (Tonelada__c tn : [
+      SELECT Id, Variedad__c
+      FROM Tonelada__c
+      WHERE
+        Cuenta_Granaria__c = :cgId
+        AND Variedad__c != NULL
+        AND Signo__c = -1
+        AND Etapa__c != 'Pendiente'
+        AND Fecha_Inicio__c <= TODAY
+        AND Detalle_Variedad_CG__c = NULL
+        AND (Origen__c = :ORIGEN_ESCANER
+        OR Origen__c = :ORIGEN_CESION
+        OR Origen__c = :ORIGEN_BOLSATECH)
+    ]) {
+      Id detalleId = detallePorVariedad.get(tn.Variedad__c);
+      if (detalleId != null) {
+        aVincular.add(
+          new Tonelada__c(Id = tn.Id, Detalle_Variedad_CG__c = detalleId)
+        );
+      }
+    }
+    if (!aVincular.isEmpty()) {
+      Database.update(aVincular, false);
     }
   }
 

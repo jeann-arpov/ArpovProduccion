@@ -7,6 +7,9 @@
  * cierra (Finalizado) aquellos cuyo saldo se regularizó (>= umbral).
  */
 public with sharing class CuentaGranariaVarietalExpedienteService {
+  private static final String ORIGEN_ESCANER = 'Escáner varietal';
+  private static final String ORIGEN_BOLSATECH = 'BolsaTech';
+
   /**
    * Resultado del procesamiento: expedientes creados, cerrados y errores.
    */
@@ -66,6 +69,7 @@ public with sharing class CuentaGranariaVarietalExpedienteService {
     if (campanaAno == null) {
       return 0;
     }
+    Set<String> subCuentasConEntrega = obtenerSubCuentasConEntrega(campanaAno);
 
     List<Expediente_de_Negativos__c> expedientes = new List<Expediente_de_Negativos__c>();
     for (Detalle_Variedad_CG__c sc : [
@@ -87,6 +91,15 @@ public with sharing class CuentaGranariaVarietalExpedienteService {
         AND Cuenta_Granaria__r.Campania__r.Ano__c = :campanaAno
     ]) {
       if (subCuentasConExpedienteActivo.contains(sc.Id)) {
+        continue;
+      }
+      if (
+        !subCuentasConEntrega.contains(
+          String.valueOf(sc.Cuenta_Granaria__c) +
+            '|' +
+            String.valueOf(sc.Variedad__c)
+        )
+      ) {
         continue;
       }
       Decimal umbral = obtenerUmbralParaCultivo(
@@ -297,6 +310,31 @@ public with sharing class CuentaGranariaVarietalExpedienteService {
       ids.add(exp.Detalle_Variedad_CG__c);
     }
     return ids;
+  }
+
+  /**
+   * SE-413 (CES-4a): claves (cgId|variedadId) que tienen al menos una entrega
+   * (débito de Escáner varietal o BolsaTech) en la campaña en curso. El
+   * expediente se abre solo por entregas: una cesión sola no debe abrir.
+   */
+  private static Set<String> obtenerSubCuentasConEntrega(String campanaAno) {
+    Set<String> claves = new Set<String>();
+    for (AggregateResult ar : [
+      SELECT Cuenta_Granaria__c cgId, Variedad__c variedadId
+      FROM Tonelada__c
+      WHERE
+        Origen__c IN (:ORIGEN_ESCANER, :ORIGEN_BOLSATECH)
+        AND Signo__c = -1
+        AND Variedad__c != NULL
+        AND Cuenta_Granaria__c != NULL
+        AND Cuenta_Granaria__r.Campania__r.Ano__c = :campanaAno
+      GROUP BY Cuenta_Granaria__c, Variedad__c
+    ]) {
+      Id cgId = (Id) ar.get('cgId');
+      Id variedadId = (Id) ar.get('variedadId');
+      claves.add(String.valueOf(cgId) + '|' + String.valueOf(variedadId));
+    }
+    return claves;
   }
 
   /**

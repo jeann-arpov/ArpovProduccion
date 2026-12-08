@@ -197,6 +197,9 @@ public with sharing class CuentaGranariaVarietalDebitService {
     }
 
     recalcularSaldoVariedad(cg.Id, variedadesDebitadas);
+    CuentaGranariaVarietalCreditoService.vincularToneladasDebitoAlDetalle(
+      cg.Id
+    );
     CuentaGranariaVarietalCreditoService.recalcularSaldoCuenta(cg.Id);
     resultado.exitoso = resultado.debitosCreados > 0;
     return resultado;
