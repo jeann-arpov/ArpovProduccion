@@ -51,7 +51,29 @@
     </actionCalls>
     <apiVersion>58.0</apiVersion>
     <areMetricsLoggedToDataCloud>false</areMetricsLoggedToDataCloud>
-    <description>Cada vez que una línea de compra HT pasa a estado &quot;Facturable&quot;,  se crea la HT con cantidad positiva y etapa = Pendiente.</description>
+    <decisions>
+        <name>Ya_tiene_HT_activa</name>
+        <label>Ya tiene HT activa?</label>
+        <locationX>176</locationX>
+        <locationY>431</locationY>
+        <defaultConnector>
+            <targetReference>Buscar_Oportunidad</targetReference>
+        </defaultConnector>
+        <defaultConnectorLabel>No</defaultConnectorLabel>
+        <rules>
+            <name>Si</name>
+            <conditionLogic>and</conditionLogic>
+            <conditions>
+                <leftValueReference>Buscar_HT_activa.Id</leftValueReference>
+                <operator>IsNull</operator>
+                <rightValue>
+                    <booleanValue>false</booleanValue>
+                </rightValue>
+            </conditions>
+            <label>Si</label>
+        </rules>
+    </decisions>
+    <description>Cada vez que una línea de compra HT pasa a estado &quot;Facturable&quot;, se crea la HT con cantidad positiva y etapa = Pendiente. Si la línea ya tiene una HT positiva que no está anulada ni cancelada, no se crea otra.</description>
     <environments>Default</environments>
     <formulas>
         <name>fechaCreacion</name>
@@ -219,6 +241,55 @@ Si es Disponible --&gt; HOY.</description>
         <storeOutputAutomatically>true</storeOutputAutomatically>
     </recordCreates>
     <recordLookups>
+        <name>Buscar_HT_activa</name>
+        <label>Buscar HT activa</label>
+        <locationX>176</locationX>
+        <locationY>323</locationY>
+        <assignNullValuesIfNoRecordsFound>true</assignNullValuesIfNoRecordsFound>
+        <connector>
+            <targetReference>Ya_tiene_HT_activa</targetReference>
+        </connector>
+        <filterLogic>and</filterLogic>
+        <filters>
+            <field>Linea_de_Compra_HT__c</field>
+            <operator>EqualTo</operator>
+            <value>
+                <elementReference>$Record.Id</elementReference>
+            </value>
+        </filters>
+        <filters>
+            <field>Signo__c</field>
+            <operator>EqualTo</operator>
+            <value>
+                <numberValue>1.0</numberValue>
+            </value>
+        </filters>
+        <filters>
+            <field>Etapa__c</field>
+            <operator>NotEqualTo</operator>
+            <value>
+                <stringValue>Anulada</stringValue>
+            </value>
+        </filters>
+        <filters>
+            <field>Etapa__c</field>
+            <operator>NotEqualTo</operator>
+            <value>
+                <stringValue>Cancelada</stringValue>
+            </value>
+        </filters>
+        <filters>
+            <field>Etapa__c</field>
+            <operator>NotEqualTo</operator>
+            <value>
+                <stringValue>Cancelada por NC</stringValue>
+            </value>
+        </filters>
+        <getFirstRecordOnly>true</getFirstRecordOnly>
+        <object>Hectareas_Tecnologicas__c</object>
+        <storeOutputAutomatically>true</storeOutputAutomatically>
+    </recordLookups>
+    <recordLookups>
         <name>Buscar_Oportunidad</name>
         <label>Buscar Oportunidad</label>
         <locationX>176</locationX>
@@ -250,7 +321,7 @@ Si es Disponible --&gt; HOY.</description>
         <locationX>50</locationX>
         <locationY>0</locationY>
         <connector>
-            <targetReference>Buscar_Oportunidad</targetReference>
+            <targetReference>Buscar_HT_activa</targetReference>
         </connector>
         <doesRequireRecordChangedToMeetCriteria>true</doesRequireRecordChangedToMeetCriteria>
         <filterLogic>and</filterLogic>
