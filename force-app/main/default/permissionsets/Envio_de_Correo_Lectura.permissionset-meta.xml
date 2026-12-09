@@ -48,6 +48,16 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
+        <field>Destinatario_Envio_Correo__c.Mensaje_Error__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Destinatario_Envio_Correo__c.Resultado__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
         <field>Envio_Correo__c.CUIT__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -78,6 +88,16 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
+        <field>Envio_Correo__c.Evento__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Envio_Correo__c.Id_Plantilla__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
         <field>Envio_Correo__c.Id_Correo__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -99,6 +119,16 @@
     <fieldPermissions>
         <editable>false</editable>
         <field>Envio_Correo__c.Para__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Envio_Correo__c.Plantilla__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Envio_Correo__c.Plantilla_Link__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>

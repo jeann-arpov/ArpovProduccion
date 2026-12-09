@@ -62,6 +62,10 @@
                 <field>Para__c</field>
             </layoutItems>
             <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Cuerpo_HTML__c</field>
+            </layoutItems>
+            <layoutItems>
                 <behavior>Edit</behavior>
                 <field>Contacto__c</field>
             </layoutItems>
@@ -138,6 +142,7 @@
     <relatedLists>
         <fields>NAME</fields>
         <fields>Correo__c</fields>
+        <fields>Resultado__c</fields>
         <fields>Abierto__c</fields>
         <fields>Fecha_Envio__c</fields>
         <fields>Fecha_Primera_Apertura__c</fields>

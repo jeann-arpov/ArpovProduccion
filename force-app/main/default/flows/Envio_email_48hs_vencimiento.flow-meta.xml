@@ -1,15 +1,65 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Flow xmlns="http://soap.sforce.com/2006/04/metadata">
     <actionCalls>
-        <name>envio_mail_vencimiento</name>
-        <label>envio mail vencimiento</label>
+        <name>envio_mail_5</name>
+        <label>envio mail 5 dias</label>
         <locationX>176</locationX>
         <locationY>527</locationY>
         <actionName>EnviarEmailVencimiento</actionName>
         <actionType>apex</actionType>
         <flowTransactionModel>CurrentTransaction</flowTransactionModel>
         <inputParameters>
-            <name>scope</name>
+            <name>dias</name>
+            <value>
+                <numberValue>5.0</numberValue>
+            </value>
+        </inputParameters>
+        <inputParameters>
+            <name>vencimientoId</name>
+            <value>
+                <elementReference>$Record.Id</elementReference>
+            </value>
+        </inputParameters>
+        <nameSegment>EnviarEmailVencimiento</nameSegment>
+    </actionCalls>
+    <actionCalls>
+        <name>envio_mail_10</name>
+        <label>envio mail 10 dias</label>
+        <locationX>176</locationX>
+        <locationY>647</locationY>
+        <actionName>EnviarEmailVencimiento</actionName>
+        <actionType>apex</actionType>
+        <flowTransactionModel>CurrentTransaction</flowTransactionModel>
+        <inputParameters>
+            <name>dias</name>
+            <value>
+                <numberValue>10.0</numberValue>
+            </value>
+        </inputParameters>
+        <inputParameters>
+            <name>vencimientoId</name>
+            <value>
+                <elementReference>$Record.Id</elementReference>
+            </value>
+        </inputParameters>
+        <nameSegment>EnviarEmailVencimiento</nameSegment>
+    </actionCalls>
+    <actionCalls>
+        <name>envio_mail_20</name>
+        <label>envio mail 20 dias</label>
+        <locationX>176</locationX>
+        <locationY>767</locationY>
+        <actionName>EnviarEmailVencimiento</actionName>
+        <actionType>apex</actionType>
+        <flowTransactionModel>CurrentTransaction</flowTransactionModel>
+        <inputParameters>
+            <name>dias</name>
+            <value>
+                <numberValue>20.0</numberValue>
+            </value>
+        </inputParameters>
+        <inputParameters>
+            <name>vencimientoId</name>
             <value>
                 <elementReference>$Record.Id</elementReference>
             </value>
@@ -56,7 +106,7 @@
         <scheduledPaths>
             <name>Email_5d_antes_vencimiento</name>
             <connector>
-                <targetReference>envio_mail_vencimiento</targetReference>
+                <targetReference>envio_mail_5</targetReference>
             </connector>
             <label>Email 5d antes vencimiento</label>
             <offsetNumber>-5</offsetNumber>
@@ -67,7 +117,7 @@
         <scheduledPaths>
             <name>Email_10d_antes_vencimiento</name>
             <connector>
-                <targetReference>envio_mail_vencimiento</targetReference>
+                <targetReference>envio_mail_10</targetReference>
             </connector>
             <label>Email 10d antes vencimiento</label>
             <offsetNumber>-10</offsetNumber>
@@ -78,7 +128,7 @@
         <scheduledPaths>
             <name>Email_20d_antes_vencimiento</name>
             <connector>
-                <targetReference>envio_mail_vencimiento</targetReference>
+                <targetReference>envio_mail_20</targetReference>
             </connector>
             <label>Email 20d antes vencimiento</label>
             <offsetNumber>-20</offsetNumber>

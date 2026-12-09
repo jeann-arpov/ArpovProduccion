@@ -154,6 +154,16 @@
             <fieldInstance>
                 <fieldInstanceProperties>
                     <name>uiBehavior</name>
+                    <value>readonly</value>
+                </fieldInstanceProperties>
+                <fieldItem>Record.Cuerpo_HTML__c</fieldItem>
+                <identifier>RecordCuerpoHtmlField</identifier>
+            </fieldInstance>
+        </itemInstances>
+        <itemInstances>
+            <fieldInstance>
+                <fieldInstanceProperties>
+                    <name>uiBehavior</name>
                     <value>none</value>
                 </fieldInstanceProperties>
                 <fieldItem>Record.Contacto__c</fieldItem>
@@ -214,10 +224,16 @@
                 <fieldItem>Record.Evento__c</fieldItem>
                 <identifier>RecordEvento_cField</identifier>
                 <visibilityRule>
+                    <booleanFilter>1 OR 2</booleanFilter>
                     <criteria>
                         <leftValue>{!Record.Proceso__c}</leftValue>
                         <operator>EQUAL</operator>
                         <rightValue>PPH</rightValue>
+                    </criteria>
+                    <criteria>
+                        <leftValue>{!Record.Proceso__c}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>Factura próxima a vencer</rightValue>
                     </criteria>
                 </visibilityRule>
             </fieldInstance>
@@ -231,10 +247,16 @@
                 <fieldItem>Record.Plantilla_Link__c</fieldItem>
                 <identifier>RecordPlantillaLink_cField</identifier>
                 <visibilityRule>
+                    <booleanFilter>1 OR 2</booleanFilter>
                     <criteria>
                         <leftValue>{!Record.Proceso__c}</leftValue>
                         <operator>EQUAL</operator>
                         <rightValue>PPH</rightValue>
+                    </criteria>
+                    <criteria>
+                        <leftValue>{!Record.Proceso__c}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>Factura próxima a vencer</rightValue>
                     </criteria>
                 </visibilityRule>
             </fieldInstance>
@@ -248,10 +270,16 @@
                 <fieldItem>Record.Productor__c</fieldItem>
                 <identifier>RecordProductorField</identifier>
                 <visibilityRule>
+                    <booleanFilter>1 OR 2</booleanFilter>
                     <criteria>
                         <leftValue>{!Record.Proceso__c}</leftValue>
                         <operator>EQUAL</operator>
                         <rightValue>MBT inicial de campaña</rightValue>
+                    </criteria>
+                    <criteria>
+                        <leftValue>{!Record.Proceso__c}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>Factura próxima a vencer</rightValue>
                     </criteria>
                 </visibilityRule>
             </fieldInstance>
@@ -265,10 +293,16 @@
                 <fieldItem>Record.CUIT__c</fieldItem>
                 <identifier>RecordCuitField</identifier>
                 <visibilityRule>
+                    <booleanFilter>1 OR 2</booleanFilter>
                     <criteria>
                         <leftValue>{!Record.Proceso__c}</leftValue>
                         <operator>EQUAL</operator>
                         <rightValue>MBT inicial de campaña</rightValue>
+                    </criteria>
+                    <criteria>
+                        <leftValue>{!Record.Proceso__c}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>Factura próxima a vencer</rightValue>
                     </criteria>
                 </visibilityRule>
             </fieldInstance>
