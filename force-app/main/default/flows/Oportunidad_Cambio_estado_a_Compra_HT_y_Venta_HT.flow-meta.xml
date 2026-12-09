@@ -281,7 +281,7 @@ Solo corre cuando la etapa cambia, para no reentrar al actualizar saldos u otros
         <connector>
             <targetReference>Es_Punto_de_Venta</targetReference>
         </connector>
-        <filterLogic>(1 OR 2 OR 3 OR 5 OR 6 OR 7) AND 4 AND 8</filterLogic>
+        <filterLogic>(1 OR 2 OR 3 OR 5 OR 6 OR 7 OR 8) AND 4 AND 9</filterLogic>
         <filters>
             <field>StageName</field>
             <operator>EqualTo</operator>
@@ -322,6 +322,13 @@ Solo corre cuando la etapa cambia, para no reentrar al actualizar saldos u otros
             <operator>EqualTo</operator>
             <value>
                 <stringValue>Ajustada por NC</stringValue>
+            </value>
+        </filters>
+        <filters>
+            <field>StageName</field>
+            <operator>EqualTo</operator>
+            <value>
+                <stringValue>Pagada Parcialmente</stringValue>
             </value>
         </filters>
         <filters>
