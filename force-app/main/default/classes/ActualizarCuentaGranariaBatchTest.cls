@@ -1471,6 +1471,231 @@ private class ActualizarCuentaGranariaBatchTest {
   }
 
   @isTest
+  static void testRecompraNoLaConsumeLaNotaDeCredito() {
+    // La NC de una compra cancelada no debe descontar la recompra posterior.
+    Test_TestUtils.disableFlows();
+
+    RecordType rtProductor = [
+      SELECT Id
+      FROM RecordType
+      WHERE SObjectType = 'Account' AND DeveloperName = 'Productor'
+      LIMIT 1
+    ];
+    Account productor = new Account(
+      Name = 'Productor Recompra NC',
+      RecordTypeId = rtProductor.Id
+    );
+    insert productor;
+
+    Cultivo__c cultivoSoja = [
+      SELECT Id
+      FROM Cultivo__c
+      WHERE Name = 'SOJA'
+      LIMIT 1
+    ];
+    Campana_Agricola__c campanaSoja = [
+      SELECT Id
+      FROM Campana_Agricola__c
+      WHERE Cultivo__c = :cultivoSoja.Id
+      LIMIT 1
+    ];
+
+    RecordType rtObtentor = [
+      SELECT Id
+      FROM RecordType
+      WHERE SObjectType = 'Account' AND DeveloperName = 'Obtentor'
+      LIMIT 1
+    ];
+    Account obtentor = new Account(
+      Name = 'Obtentor Recompra NC',
+      RecordTypeId = rtObtentor.Id,
+      Id_Obtentor__c = '97',
+      Type = 'Obtentor',
+      Nombre_Obtentor__c = 'Test'
+    );
+    insert obtentor;
+
+    Variedad__c var1 = new Variedad__c(
+      Name = 'Var Recompra NC',
+      Biotecnologia__c = 'RR1',
+      Sembra_Evolucion__c = true,
+      Obtentor_Comercializa__c = obtentor.Id
+    );
+    insert var1;
+
+    Product2 prod = new Product2(
+      Name = 'Producto Recompra NC',
+      IsActive = true,
+      Cultivo__c = cultivoSoja.Id,
+      Variedad__c = var1.Id,
+      Variedad2__c = var1.Id
+    );
+    insert prod;
+
+    PricebookEntry entry = new PricebookEntry(
+      Pricebook2Id = Test.getStandardPricebookId(),
+      Product2Id = prod.Id,
+      UnitPrice = 100,
+      IsActive = true
+    );
+    insert entry;
+
+    Compra_HT__c compra = new Compra_HT__c(
+      Lista_de_Precios__c = Test.getStandardPricebookId(),
+      Cuenta_Productor__c = productor.Id,
+      Estado__c = 'Creada'
+    );
+    insert compra;
+
+    Licencia__c lic = new Licencia__c(
+      Cuenta_Obtentor__c = obtentor.Id,
+      Estado__c = 'Aprobada'
+    );
+    insert lic;
+
+    Linea_de_Compra_HT__c lineaCancelada = new Linea_de_Compra_HT__c(
+      Cantidad__c = 100,
+      Precio_de_Lista__c = 10,
+      Compra_HT__c = compra.Id,
+      Estado__c = 'Cancelada por NC',
+      Licencia__c = lic.Id,
+      Tipo_de_cambio__c = 14,
+      Tipo_de_Compra__c = 'Disponible',
+      Id_Producto_de_Lista_de_Precio__c = entry.Id
+    );
+    Linea_de_Compra_HT__c lineaPagada = new Linea_de_Compra_HT__c(
+      Cantidad__c = 40,
+      Precio_de_Lista__c = 10,
+      Compra_HT__c = compra.Id,
+      Estado__c = 'Facturada',
+      Licencia__c = lic.Id,
+      Tipo_de_cambio__c = 14,
+      Tipo_de_Compra__c = 'Disponible',
+      Id_Producto_de_Lista_de_Precio__c = entry.Id
+    );
+    insert new List<Linea_de_Compra_HT__c>{ lineaCancelada, lineaPagada };
+
+    Hectareas_Tecnologicas__c htCancelada = new Hectareas_Tecnologicas__c(
+      Linea_de_Compra_HT__c = lineaCancelada.Id,
+      Productor__c = productor.Id,
+      Cultivo__c = cultivoSoja.Id,
+      Variedad__c = var1.Id,
+      Biotecnologia__c = 'RR1',
+      Cantidad__c = 100,
+      Signo__c = 1,
+      Origen__c = 'Compra HT',
+      Valor_Conversion__c = 3000
+    );
+    Hectareas_Tecnologicas__c htNc = new Hectareas_Tecnologicas__c(
+      Linea_de_Compra_HT__c = lineaCancelada.Id,
+      Productor__c = productor.Id,
+      Cultivo__c = cultivoSoja.Id,
+      Variedad__c = var1.Id,
+      Biotecnologia__c = 'RR1',
+      Cantidad__c = 100,
+      Signo__c = -1,
+      Origen__c = 'Compra HT',
+      Valor_Conversion__c = 3000
+    );
+    Hectareas_Tecnologicas__c htRecompra = new Hectareas_Tecnologicas__c(
+      Linea_de_Compra_HT__c = lineaPagada.Id,
+      Productor__c = productor.Id,
+      Cultivo__c = cultivoSoja.Id,
+      Variedad__c = var1.Id,
+      Biotecnologia__c = 'RR1',
+      Cantidad__c = 40,
+      Signo__c = 1,
+      Origen__c = 'Compra HT',
+      Valor_Conversion__c = 3000
+    );
+    insert new List<Hectareas_Tecnologicas__c>{ htCancelada, htNc, htRecompra };
+
+    Date fin = Date.today().addYears(1);
+    Tonelada__c tnCancelada = new Tonelada__c(
+      HT_Id__c = htCancelada.Id,
+      Productor__c = productor.Id,
+      Cultivo__c = cultivoSoja.Id,
+      Campania__c = campanaSoja.Id,
+      Biotecnologia__c = 'RR1',
+      Cantidad__c = 100,
+      Signo__c = 1,
+      Origen__c = 'Compra HT',
+      Fecha_Inicio__c = Date.today().addDays(-20),
+      Fecha_Fin__c = fin,
+      Etapa__c = 'Cancelada por NC',
+      Variedad__c = var1.Id,
+      N_CUIT__c = '20301234567'
+    );
+    Tonelada__c tnNc = new Tonelada__c(
+      HT_Id__c = htNc.Id,
+      Productor__c = productor.Id,
+      Cultivo__c = cultivoSoja.Id,
+      Campania__c = campanaSoja.Id,
+      Biotecnologia__c = 'RR1',
+      Cantidad__c = 100,
+      Signo__c = -1,
+      Origen__c = 'Compra HT',
+      Fecha_Inicio__c = Date.today().addDays(-20),
+      Fecha_Fin__c = fin,
+      Etapa__c = 'Aplicada',
+      Variedad__c = var1.Id,
+      N_CUIT__c = '20301234567'
+    );
+    Tonelada__c tnRecompra = new Tonelada__c(
+      HT_Id__c = htRecompra.Id,
+      Productor__c = productor.Id,
+      Cultivo__c = cultivoSoja.Id,
+      Campania__c = campanaSoja.Id,
+      Biotecnologia__c = 'RR1',
+      Cantidad__c = 40,
+      Signo__c = 1,
+      Origen__c = 'Compra HT',
+      Fecha_Inicio__c = Date.today().addDays(-5),
+      Fecha_Fin__c = fin,
+      Etapa__c = 'Cobrada',
+      Variedad__c = var1.Id,
+      N_CUIT__c = '20301234567'
+    );
+    Tonelada__c tnNegativaCampania = new Tonelada__c(
+      Productor__c = productor.Id,
+      Cultivo__c = cultivoSoja.Id,
+      Campania__c = campanaSoja.Id,
+      Biotecnologia__c = 'RR1',
+      Cantidad__c = 80,
+      Signo__c = -1,
+      Origen__c = 'BolsaTech',
+      Fecha_Inicio__c = Date.today().addDays(-3),
+      Fecha_Fin__c = fin,
+      Etapa__c = 'Debitada',
+      N_CUIT__c = '20301234567'
+    );
+    insert new List<Tonelada__c>{
+      tnCancelada,
+      tnNc,
+      tnRecompra,
+      tnNegativaCampania
+    };
+
+    Test.startTest();
+    Database.executeBatch(
+      new ActualizarCuentaGranariaBatch(null, cultivoSoja.Id, productor.Id),
+      200
+    );
+    Test.stopTest();
+
+    List<Tonelada__c> consumos = [
+      SELECT Signo__c, Cantidad__c, Tonelada_Compra_HT__c
+      FROM Tonelada__c
+      WHERE Productor__c = :productor.Id AND Origen__c = 'Consumo'
+    ];
+    System.assertEquals(2, consumos.size(), 'Debe imputar la recompra y nada de la NC');
+    for (Tonelada__c consumo : consumos) {
+      System.assertEquals(40, consumo.Cantidad__c);
+      System.assertEquals(tnRecompra.Id, consumo.Tonelada_Compra_HT__c);
+    }
+  }
+
+  @isTest
   static void testProcesarToneladasSOJANegativo() {
     // Cubre procesarToneladasEspecificas con SOJA negativo:
     // actualizarToneladasConCuenta, recalcularSaldosCuentas, compensarSaldosNegativos

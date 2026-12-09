@@ -950,6 +950,7 @@ global class ActualizarCuentaGranariaBatch implements Database.Batchable<SObject
         AND Etapa__c NOT IN ('Pendiente', 'Cancelada por NC')
         AND Origen__c = 'Compra HT'
         AND HT_Id__r.Linea_de_Compra_HT__r.Tipo_de_Compra__c = 'Disponible'
+        AND HT_Id__r.Linea_de_Compra_HT__r.Estado__c != 'Cancelada por NC'
         AND Campania__c != NULL
         AND Campania__r.Ano__c >= '2025'
         AND Campania__r.Estado__c IN ('Completa', 'Activa')
@@ -1897,6 +1898,7 @@ global class ActualizarCuentaGranariaBatch implements Database.Batchable<SObject
         AND Biotecnologia__c IN :biotechQuery
         AND Origen__c = 'Compra HT'
         AND HT_Id__r.Linea_de_Compra_HT__r.Tipo_de_Compra__c = 'Disponible'
+        AND HT_Id__r.Linea_de_Compra_HT__r.Estado__c != 'Cancelada por NC'
         AND Etapa__c NOT IN ('Pendiente', 'Cancelada por NC')
         AND Fecha_Inicio__c <= TODAY
         AND Campania__c != NULL
@@ -1960,6 +1962,10 @@ global class ActualizarCuentaGranariaBatch implements Database.Batchable<SObject
         AND Biotecnologia__c IN :biotechQuery
         AND Origen__c = 'Compra HT'
         AND Etapa__c NOT IN ('Pendiente', 'Cancelada por NC')
+        AND (
+          HT_Id__c = null
+          OR HT_Id__r.Linea_de_Compra_HT__r.Estado__c != 'Cancelada por NC'
+        )
         AND Fecha_Inicio__c <= TODAY
         AND Cantidad_con_Signo__c > 0
       ORDER BY Fecha_Fin__c ASC NULLS LAST, CreatedDate ASC
@@ -2994,6 +3000,10 @@ global class ActualizarCuentaGranariaBatch implements Database.Batchable<SObject
         Cuenta_Granaria__c IN :cuentasNoManuales
         AND Fecha_Inicio__c <= TODAY
         AND Etapa__c NOT IN ('Pendiente', 'Cancelada por NC')
+        AND (
+          HT_Id__c = null
+          OR HT_Id__r.Linea_de_Compra_HT__r.Estado__c != 'Cancelada por NC'
+        )
         AND Origen__c != 'Balance Anual'
       GROUP BY Cuenta_Granaria__c
     ]) {
