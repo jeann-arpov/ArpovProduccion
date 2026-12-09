@@ -1496,7 +1496,7 @@ private class ActualizarCuentaGranariaBatchTest {
     Campana_Agricola__c campanaSoja = [
       SELECT Id
       FROM Campana_Agricola__c
-      WHERE Cultivo__c = :cultivoSoja.Id
+      WHERE Cultivo__c = :cultivoSoja.Id AND Ano__c = '2025'
       LIMIT 1
     ];
 
@@ -1669,14 +1669,13 @@ private class ActualizarCuentaGranariaBatchTest {
       Etapa__c = 'Debitada',
       N_CUIT__c = '20301234567'
     );
+    Test.startTest();
     insert new List<Tonelada__c>{
       tnCancelada,
       tnNc,
       tnRecompra,
       tnNegativaCampania
     };
-
-    Test.startTest();
     Database.executeBatch(
       new ActualizarCuentaGranariaBatch(null, cultivoSoja.Id, productor.Id),
       200
@@ -2173,9 +2172,8 @@ private class ActualizarCuentaGranariaBatchTest {
       Etapa__c = 'Cobrada',
       Origen__c = 'Compra SF'
     );
-    insert new List<Tonelada__c>{ tnHT, tnNegativa };
-
     Test.startTest();
+    insert new List<Tonelada__c>{ tnHT, tnNegativa };
     Database.executeBatch(
       new ActualizarCuentaGranariaBatch(null, cultivoSoja.Id, productor.Id),
       200
