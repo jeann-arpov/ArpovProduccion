@@ -183,11 +183,11 @@ tbody tr:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #b7f302;
+  background: #bfff00;
   color: #fff;
   --slds-c-icon-color-foreground: #fff;
   --slds-c-icon-color-foreground-default: #fff;
-  border: 1.5px solid #b7f302;
+  border: 1.5px solid #bfff00;
   border-radius: 999px;
   padding: 6px;
   line-height: 1;
@@ -196,7 +196,7 @@ tbody tr:hover {
 }
 
 .btn-ver-licencia:hover {
-  background: #b7f302;
+  background: #bfff00;
   --slds-c-icon-color-foreground: #1c1c1c;
   --slds-c-icon-color-foreground-default: #1c1c1c;
 }
