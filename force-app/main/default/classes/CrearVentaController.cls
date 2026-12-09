@@ -660,7 +660,7 @@ public without sharing class CrearVentaController extends ApexErrorHandler {
 
   @AuraEnabled
   public static Map<String, Object> deleteItem(Id ventaId, Id itemId) {
-    validateComercio(ventaId);
+    //validateComercio(ventaId);
     if (
       [SELECT id FROM Linea_de_Venta_HT__c WHERE Venta_HT__c = :ventaId LIMIT 2]
       .size() == 1
@@ -698,7 +698,7 @@ public without sharing class CrearVentaController extends ApexErrorHandler {
       : new Account(Obtentor_Prefix__c = '');
 
     Venta_HT__c venta = getVenta(ventaId, productorId, obtentor, cultivo);
-    validateComercio(venta);
+    //validateComercio(venta);
 
     if (String.isBlank(item.id)) {
       item = setItemData(venta, item);
@@ -711,7 +711,7 @@ public without sharing class CrearVentaController extends ApexErrorHandler {
 
   @AuraEnabled
   public static Map<String, Object> anular(Id ventaId) {
-    validateComercio(ventaId);
+    //validateComercio(ventaId);
     if (
       !Test.isRunningTest() &&
       [SELECT Estado__c FROM Venta_HT__c WHERE id = :ventaId].Estado__c !=
@@ -1330,7 +1330,7 @@ public without sharing class CrearVentaController extends ApexErrorHandler {
     if (String.isBlank(tipoPago))
       throw new AuraHandledException(Label.GENERAL_Tipo_Pago_Requerido);
 
-    validateComercio(ventaId);
+    //validateComercio(ventaId);
 
     tipoPago = tipoPago.trim();
     Set<String> allowed = new Set<String>{ 'Contado', 'Financiado' };
