@@ -619,25 +619,28 @@ public without sharing class CrearVentaController extends ApexErrorHandler {
         LIMIT 1
       ]
       .Compra_HT__r.Oportunidad__c;
-      Opportunity opp = [
-        SELECT id, hasLicence__c, hasLegalOrigin__c, Blanqueo__c
-        FROM Opportunity
-        WHERE id = :oppId
-      ];
+      if (oppId != null) {
+        Opportunity opp = [
+          SELECT id, hasLicence__c, hasLegalOrigin__c, Blanqueo__c
+          FROM Opportunity
+          WHERE id = :oppId
+        ];
 
-      if (tieneLicencia == true) {
-        opp.hasLicence__c = true;
-      }
+        if (tieneLicencia == true) {
+          opp.hasLicence__c = true;
+        }
 
-      if (blanqueo == true) {
-        opp.Blanqueo__c = true;
-      }
-      if (origen == true) {
-        opp.hasLegalOrigin__c = true;
+        if (blanqueo == true) {
+          opp.Blanqueo__c = true;
+        }
+        if (origen == true) {
+          opp.hasLegalOrigin__c = true;
+        }
+
+        update opp;
       }
 
       update toUpdate;
-      update opp;
 
       // === Novedad: Actualizamos el Compra_HT__c si existe al finalizar ===
       if(String.isNotBlank(entidadBancaria) || String.isNotBlank(plazo)) {
