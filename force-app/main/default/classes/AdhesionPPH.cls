@@ -14,20 +14,22 @@ public without sharing class AdhesionPPH extends ApexErrorHandler {
         ];
 
     Account acc = CrearCompraController.getAccount();
+    // Serializa solicitudes concurrentes del mismo productor (doble clic, pestañas simultáneas)
+    // para evitar que dos transacciones inserten un Plan_de_Siembra__c Original a la vez.
+    List<Account> lockedAcc = [
+      SELECT Id
+      FROM Account
+      WHERE Id = :acc.Id
+      FOR UPDATE
+    ];
+
     List<Plan_de_siembra__c> planes = [
       SELECT Estado__c
       FROM Plan_de_siembra__c
       WHERE Productor__c = :acc.Id AND parametro_pph__c = :param.id
-      ORDER BY createddate DESC
+      ORDER BY createddate DESC, Id DESC
     ];
-    Plan_de_siembra__c plan;
-
-    for (Plan_de_siembra__c p : planes) {
-      if (p.Estado__c != 'Cancelado') {
-        plan = p;
-        break;
-      }
-    }
+    Plan_de_siembra__c plan = seleccionarPlanActivo(planes);
 
     //se pidio que cuando cancelan PPH que puedan volver a adherirse si se encuentran dentro del periodo de adhesion
     if (plan == null) {
@@ -53,9 +55,39 @@ public without sharing class AdhesionPPH extends ApexErrorHandler {
     return loadData(true, plan.id);
   }
 
+  @TestVisible
+  private static Plan_de_siembra__c seleccionarPlanActivo(
+    List<Plan_de_siembra__c> planes
+  ) {
+    Plan_de_siembra__c borrador;
+    for (Plan_de_siembra__c p : planes) {
+      if (p.Estado__c == 'Cancelado') {
+        continue;
+      }
+      if (p.Estado__c != 'En Preparación') {
+        return p;
+      }
+      if (borrador == null) {
+        borrador = p;
+      }
+    }
+    return borrador;
+  }
+
   private static Boolean isInPeriodoAdhesion(Parametro_PPH__c param) {
-    return param.Fecha_Inicio_Adhesion_PPH__c <= System.today() &&
-      param.Fecha_Fin_Adhesion_PPH__c >= System.today();
+    return param.Fecha_Inicio_Adhesion_PPH__c != null &&
+      param.Fecha_Fin_Adhesion_PPH__c != null &&
+      !periodoNoComenzado(param.Fecha_Inicio_Adhesion_PPH__c) &&
+      !periodoFinalizado(param.Fecha_Fin_Adhesion_PPH__c);
+  }
+
+  // Los períodos son de día completo en la hora del usuario: el día de fin vale hasta las 23:59.
+  private static Boolean periodoNoComenzado(Date inicio) {
+    return inicio != null && System.today() < inicio;
+  }
+
+  private static Boolean periodoFinalizado(Date fin) {
+    return fin != null && System.today() > fin;
   }
 
   @AuraEnabled
@@ -203,9 +235,13 @@ public without sharing class AdhesionPPH extends ApexErrorHandler {
           Parametro_PPH__r.Fecha_Inicio_Adhesion_PPH__c,
           Parametro_PPH__r.Fecha_Fin_Adhesion_PPH__c,
           Parametro_PPH__r.Cultivo__r.Name,
+          Parametro_PPH__r.Cultivo__r.HT2Kilos__c,
           Parametro_PPH__r.Biotecnologia__c,
+          Parametro_PPH__r.Campana__c,
+          Parametro_PPH__r.Campana__r.Name,
           Parametro_PPH__r.Name,
           Fecha_de_Adhesion__c,
+          Fecha_de_Rechazo__c,
           Estado__c,
           Terminos_y_Condiciones__c,
           Version__c,
@@ -227,7 +263,10 @@ public without sharing class AdhesionPPH extends ApexErrorHandler {
       data.put(
         'variedades',
         [
-          SELECT Name, Obtentor_Comercializa__r.Id_Obtentor__c
+          SELECT
+            Name,
+            Obtentor_Comercializa__r.Id_Obtentor__c,
+            Obtentor_Comercializa__r.Name
           FROM variedad__c
           WHERE id IN :stockPorVariedad.keySet()
         ]
@@ -251,33 +290,55 @@ public without sharing class AdhesionPPH extends ApexErrorHandler {
       }
 
       data.put('saldoPph', getSaldoPph(plan.Id));
+
+      for (ContentDocumentLink link : [
+        SELECT ContentDocumentId
+        FROM ContentDocumentLink
+        WHERE LinkedEntityId = :planId
+        ORDER BY SystemModstamp DESC
+        LIMIT 1
+      ]) {
+        data.put('certificadoDocumentId', link.ContentDocumentId);
+      }
     }
 
-    data.put(
-      'establecimientos',
-      [
-        SELECT
-          Establecimiento__r.Coordenadas__latitude__s,
-          Establecimiento__r.Coordenadas__longitude__s,
-          Establecimiento__r.Name,
-          Name,
-          Cantidad_Variedad_No_SE__c,
-          (
-            SELECT
-              Variedad__c,
-              Variedad__r.Name,
-              Variedad__r.Obtentor_Comercializa__r.Id_Obtentor__c,
-              Cantidad_Declarada__c
-            FROM Lineas_PPH__r
-          )
-        FROM Establecimiento_PPH__c
-        WHERE
-          Establecimiento__r.productor__c = :CrearCompraController.getAccount()
-            .id
-          AND plan_de_siembra__c = :planId
-        ORDER BY createddate ASC
-      ]
-    );
+    List<Establecimiento_PPH__c> establecimientosUnicos = new List<Establecimiento_PPH__c>();
+    Set<Id> establecimientosVistos = new Set<Id>();
+
+    for (Establecimiento_PPH__c establecimiento : [
+      SELECT
+        Id,
+        Establecimiento__c,
+        Establecimiento__r.Coordenadas__latitude__s,
+        Establecimiento__r.Coordenadas__longitude__s,
+        Establecimiento__r.Name,
+        Establecimiento__r.Origen__c,
+        Establecimiento__r.Provincia__c,
+        Establecimiento__r.Localidad__r.Name,
+        Name,
+        Cantidad_Variedad_No_SE__c,
+        (
+          SELECT
+            Id,
+            Variedad__c,
+            Variedad__r.Name,
+            Variedad__r.Obtentor_Comercializa__r.Id_Obtentor__c,
+            Variedad__r.Obtentor_Comercializa__r.Name,
+            Cantidad_Declarada__c
+          FROM Lineas_PPH__r
+        )
+      FROM Establecimiento_PPH__c
+      WHERE
+        Establecimiento__r.productor__c = :CrearCompraController.getAccount().id
+        AND plan_de_siembra__c = :planId
+      ORDER BY createddate ASC
+    ]) {
+      if (establecimientosVistos.add(establecimiento.Establecimiento__c)) {
+        establecimientosUnicos.add(establecimiento);
+      }
+    }
+
+    data.put('establecimientos', establecimientosUnicos);
 
     return data;
   }
@@ -425,11 +486,17 @@ public without sharing class AdhesionPPH extends ApexErrorHandler {
       WHERE id = :plan.Parametro_PPH__c
     ];
 
-    if (parametro.Fecha_Inicio_Rectificacion_1__c < System.now() == false)
+    if (
+      parametro.Fecha_Inicio_Rectificacion_1__c == null ||
+      periodoNoComenzado(parametro.Fecha_Inicio_Rectificacion_1__c)
+    )
       throw new AuraHandledException(
         Label.PPH_Periodo_Rectificacion_No_Comenzado
       );
-    if (parametro.Fecha_Fin_Rectificacion_1__c > System.now() == false)
+    if (
+      parametro.Fecha_Fin_Rectificacion_1__c == null ||
+      periodoFinalizado(parametro.Fecha_Fin_Rectificacion_1__c)
+    )
       throw new AuraHandledException(
         Label.PPH_Periodo_Rectificacion_Finalizado
       );
@@ -454,11 +521,17 @@ public without sharing class AdhesionPPH extends ApexErrorHandler {
       WHERE id = :plan.Parametro_PPH__c
     ];
 
-    if (parametro.Fecha_Inicio_Rectificacion_2__c < System.now() == false)
+    if (
+      parametro.Fecha_Inicio_Rectificacion_2__c == null ||
+      periodoNoComenzado(parametro.Fecha_Inicio_Rectificacion_2__c)
+    )
       throw new AuraHandledException(
         Label.PPH_Periodo_Rectificacion_No_Comenzado
       );
-    if (parametro.Fecha_Fin_Rectificacion_2__c > System.now() == false)
+    if (
+      parametro.Fecha_Fin_Rectificacion_2__c == null ||
+      periodoFinalizado(parametro.Fecha_Fin_Rectificacion_2__c)
+    )
       throw new AuraHandledException(
         Label.PPH_Periodo_Rectificacion_Finalizado
       );
@@ -470,30 +543,39 @@ public without sharing class AdhesionPPH extends ApexErrorHandler {
     Parametro_PPH__c param,
     String version
   ) {
+    String error = getErrorPeriodo(param, version);
+    if (error != null)
+      throw validationException(error);
+  }
+
+  private static String getErrorPeriodo(
+    Parametro_PPH__c param,
+    String version
+  ) {
     if (version == 'Original') {
-      if (param.Fecha_Inicio_Adhesion_PPH__c > System.now())
-        throw new AuraHandledException(Label.PPH_Periodo_Adhesion_No_Comenzado);
-      if (param.Fecha_Fin_Adhesion_PPH__c < System.now())
-        throw new AuraHandledException(Label.PPH_Periodo_Adhesion_Finalizado);
+      if (periodoNoComenzado(param.Fecha_Inicio_Adhesion_PPH__c))
+        return Label.PPH_Periodo_Adhesion_No_Comenzado;
+      if (periodoFinalizado(param.Fecha_Fin_Adhesion_PPH__c))
+        return Label.PPH_Periodo_Adhesion_Finalizado;
     } else if (version == 'Rectificación 1') {
-      if (param.Fecha_Inicio_Rectificacion_1__c > System.now())
-        throw new AuraHandledException(
-          Label.PPH_Periodo_Rectificacion_1_No_Comenzado
-        );
-      if (param.Fecha_Fin_Rectificacion_1__c < System.now())
-        throw new AuraHandledException(
-          Label.PPH_Periodo_Rectificacion_1_Finalizado
-        );
+      if (periodoNoComenzado(param.Fecha_Inicio_Rectificacion_1__c))
+        return Label.PPH_Periodo_Rectificacion_1_No_Comenzado;
+      if (periodoFinalizado(param.Fecha_Fin_Rectificacion_1__c))
+        return Label.PPH_Periodo_Rectificacion_1_Finalizado;
     } else if (version == 'Rectificación 2') {
-      if (param.Fecha_Inicio_Rectificacion_2__c > System.now())
-        throw new AuraHandledException(
-          Label.PPH_Periodo_Rectificacion_2_No_Comenzado
-        );
-      if (param.Fecha_Fin_Rectificacion_2__c < System.now())
-        throw new AuraHandledException(
-          Label.PPH_Periodo_Rectificacion_2_Finalizado
-        );
+      if (periodoNoComenzado(param.Fecha_Inicio_Rectificacion_2__c))
+        return Label.PPH_Periodo_Rectificacion_2_No_Comenzado;
+      if (periodoFinalizado(param.Fecha_Fin_Rectificacion_2__c))
+        return Label.PPH_Periodo_Rectificacion_2_Finalizado;
     }
+    return null;
+  }
+
+  // getMessage() de un AuraHandledException devuelve "Script-thrown exception" si no se llama a setMessage.
+  private static AuraHandledException validationException(String message) {
+    AuraHandledException ex = new AuraHandledException(message);
+    ex.setMessage(message);
+    return ex;
   }
 
   private static String validateStockAndGetError(
@@ -527,6 +609,36 @@ public without sharing class AdhesionPPH extends ApexErrorHandler {
     return error.removeEnd('\n');
   }
 
+  private static String getErrorEnvio(
+    Parametro_PPH__c parametro,
+    Plan_de_siembra__c plan,
+    Id planId
+  ) {
+    String error = getErrorPeriodo(parametro, plan.Version__c);
+    if (error != null)
+      return error;
+    if (
+      [
+          SELECT id
+          FROM Linea_PPH__c
+          WHERE
+            Establecimiento_PPH__r.Plan_de_siembra__c = :planId
+            AND Cantidad_Declarada__c > 0
+          LIMIT 1
+        ]
+        .isEmpty()
+    )
+      return Label.PPH_Adhesion_Sin_Hectareas_SE;
+    if (plan.Estado__c != 'En Preparación' && plan.Estado__c != 'Rectificado')
+      return Label.PPH_Plan_Estado_Invalido;
+
+    return validateStockAndGetError(
+      getStockPorVariedad(parametro),
+      plan,
+      false
+    );
+  }
+
   @AuraEnabled
   public static void sendAdhesion(Id planId) {
     Plan_de_siembra__c plan = [
@@ -551,33 +663,15 @@ public without sharing class AdhesionPPH extends ApexErrorHandler {
       FROM Parametro_PPH__c
       WHERE id = :plan.Parametro_PPH__c
     ];
-    try {
-      validateInPeriodoAdhesion(parametro, plan.Version__c);
-      if (
-        [
-            SELECT id
-            FROM Linea_PPH__c
-            WHERE
-              Establecimiento_PPH__r.Plan_de_siembra__c = :planId
-              AND Cantidad_Declarada__c > 0
-            LIMIT 1
-          ]
-          .isEmpty()
-      )
-        throw new AuraHandledException(Label.PPH_Adhesion_Sin_Hectareas_SE);
-      if (plan.Estado__c != 'En Preparación' && plan.Estado__c != 'Rectificado')
-        throw new AuraHandledException(Label.PPH_Plan_Estado_Invalido);
 
-      String error = validateStockAndGetError(
-        getStockPorVariedad(parametro),
-        plan,
-        false
-      );
-      if (String.isBlank(error) == false)
-        throw new AuraHandledException(error);
+    String errorValidacion;
+    try {
+      errorValidacion = getErrorEnvio(parametro, plan, planId);
     } catch (Exception e) {
       throw handleException(e, 'ERR-ADH-001', 'AdhesionPPH', planId);
     }
+    if (String.isNotBlank(errorValidacion))
+      throw validationException(errorValidacion);
 
     if (plan.Version__c == 'Original') {
       plan.Fecha_de_Adhesion__c = System.today();
@@ -851,9 +945,11 @@ public without sharing class AdhesionPPH extends ApexErrorHandler {
     for (Establecimiento est : data.establecimientos) {
       est.fillInternal();
 
-      if (setEstablecimientos.contains(est.establecimiento.Id)) {
-        throw new AuraHandledException(Label.PPH_Establecimiento_Duplicado);
-      } else {
+      // Sin Id es un establecimiento nuevo: se crea en este guardado y no se compara.
+      if (est.establecimiento.Id != null) {
+        if (setEstablecimientos.contains(est.establecimiento.Id)) {
+          throw new AuraHandledException(Label.PPH_Establecimiento_Duplicado);
+        }
         setEstablecimientos.add(est.establecimiento.Id);
       }
 
@@ -862,6 +958,7 @@ public without sharing class AdhesionPPH extends ApexErrorHandler {
     }
 
     upsert establecimientos;
+    EstablecimientoLocalidadQueueable.enqueue(establecimientos);
 
     for (Establecimiento est : data.establecimientos) {
       if (est.establecimientoPPH.Id == null) {
@@ -902,6 +999,26 @@ public without sharing class AdhesionPPH extends ApexErrorHandler {
   public static List<LookupSearchResult> searchEstablecimientos(
     String searchTerm
   ) {
+    return searchEstablecimientosDisponibles(searchTerm, null);
+  }
+
+  @AuraEnabled(cacheable=true)
+  public static List<LookupSearchResult> searchEstablecimientosDisponibles(
+    String searchTerm,
+    Id planId
+  ) {
+    Set<Id> establecimientosUsados = new Set<Id>();
+
+    if (planId != null) {
+      for (Establecimiento_PPH__c establecimientoPph : [
+        SELECT Establecimiento__c
+        FROM Establecimiento_PPH__c
+        WHERE Plan_de_siembra__c = :planId
+      ]) {
+        establecimientosUsados.add(establecimientoPph.Establecimiento__c);
+      }
+    }
+
     List<Establecimiento__c> establecimientos = [
       SELECT Id, Name, Coordenadas__latitude__s, Coordenadas__longitude__s
       FROM Establecimiento__c
@@ -910,13 +1027,18 @@ public without sharing class AdhesionPPH extends ApexErrorHandler {
         AND Productor__c = :CrearCompraController.getAccount().Id
         AND Origen__c = 'Propio'
         AND Vigente__c = TRUE
+        AND Id NOT IN :establecimientosUsados
     ];
 
     List<LookupSearchResult> results = new List<LookupSearchResult>();
+    Set<Id> establecimientosVistos = new Set<Id>();
 
     String icon = 'standard:address';
 
     for (Establecimiento__c establecimiento : establecimientos) {
+      if (!establecimientosVistos.add(establecimiento.Id)) {
+        continue;
+      }
       results.add(
         new LookupSearchResult(
           establecimiento.Id,
@@ -932,6 +1054,67 @@ public without sharing class AdhesionPPH extends ApexErrorHandler {
     results.sort();
 
     return results;
+  }
+
+  /**
+   * Lista establecimientos del productor disponibles para adhesión PPH
+   * (mismos filtros que searchEstablecimientos: Propio + Vigente).
+   */
+  @AuraEnabled(cacheable=true)
+  public static List<EstablecimientoOption> listEstablecimientosDisponibles() {
+    Id accountId = CrearCompraController.getAccount().Id;
+    List<EstablecimientoOption> options = new List<EstablecimientoOption>();
+    Set<Id> establecimientosVistos = new Set<Id>();
+
+    for (Establecimiento__c e : [
+      SELECT
+        Id,
+        Name,
+        Coordenadas__Latitude__s,
+        Coordenadas__Longitude__s,
+        Provincia__c,
+        Localidad__r.Name
+      FROM Establecimiento__c
+      WHERE
+        Productor__c = :accountId
+        AND Origen__c = 'Propio'
+        AND Vigente__c = TRUE
+      ORDER BY Name ASC
+      LIMIT 200
+    ]) {
+      EstablecimientoOption opt = new EstablecimientoOption();
+      opt.id = e.Id;
+      opt.name = e.Name;
+      opt.lat = e.Coordenadas__Latitude__s;
+      opt.lng = e.Coordenadas__Longitude__s;
+      String loc = e.Localidad__r != null ? e.Localidad__r.Name : null;
+      String prov = e.Provincia__c;
+      if (String.isNotBlank(loc) && String.isNotBlank(prov)) {
+        opt.locationLabel = loc + ', ' + prov;
+      } else if (String.isNotBlank(loc)) {
+        opt.locationLabel = loc;
+      } else if (String.isNotBlank(prov)) {
+        opt.locationLabel = prov;
+      } else {
+        opt.locationLabel = 'Sin ubicación registrada';
+      }
+      options.add(opt);
+    }
+
+    return options;
+  }
+
+  public class EstablecimientoOption {
+    @AuraEnabled
+    public Id id;
+    @AuraEnabled
+    public String name;
+    @AuraEnabled
+    public String locationLabel;
+    @AuraEnabled
+    public Decimal lat;
+    @AuraEnabled
+    public Decimal lng;
   }
 
   @TestVisible

@@ -13,6 +13,13 @@ import uId from "@salesforce/user/Id";
 import { getRecord } from "lightning/uiRecordApi";
 import CONTACT_ID from "@salesforce/schema/User.ContactId";
 import esUsuarioEspecial from "@salesforce/apex/LicenciasController.esUsuarioEspecial";
+import {
+  buildSglLicenseHref,
+  isModifiedClick,
+  redirectToSglWithToken,
+  initColumnResize,
+  applySavedColumnWidths
+} from "c/utils";
 
 /**
  * Componente LWC para listar y gestionar licencias de obtentores
@@ -606,7 +613,10 @@ export default class LicenciasListObtentor extends NavigationMixin(
    * Getter para licencias decoradas (asegura array)
    */
   get decoratedLicencias() {
-    return this.licencias || [];
+    return (this.licencias || []).map((l) => ({
+      ...l,
+      sglHref: buildSglLicenseHref(l.id || l.Id)
+    }));
   }
 
   // ========== HANDLERS DE ACCIONES ==========
@@ -615,8 +625,20 @@ export default class LicenciasListObtentor extends NavigationMixin(
    * Handler para acción en fila (clic en licencia)
    */
   handleRowAction(event) {
-    const licenseId = event.currentTarget.dataset.id;
+    if (isModifiedClick(event)) {
+      return;
+    }
+    const anchor = event.target?.closest?.("[data-id]") || event.currentTarget;
+    const licenseId = anchor?.dataset?.id;
+    event.preventDefault();
     console.log("Acción en fila, ID:", licenseId);
+
+    const licenciaSeleccionada = this.licencias.find(
+      (lic) => lic.id === licenseId || lic.Id === licenseId
+    );
+    const licenseCode =
+      licenciaSeleccionada?.name || licenciaSeleccionada?.codigo;
+
     this.isLoading = true;
 
     singleLicenseJWTSigner({
@@ -625,19 +647,12 @@ export default class LicenciasListObtentor extends NavigationMixin(
       licenseId: licenseId
     })
       .then((response) => {
-        this[NavigationMixin.Navigate](
-          {
-            type: "standard__webPage",
-            attributes: {
-              url:
-                this.url +
-                "?token=" +
-                encodeURIComponent(response) +
-                "&url=" +
-                encodeURIComponent(window.location.href)
-            }
-          },
-          true
+        redirectToSglWithToken(
+          this,
+          this.url,
+          response,
+          window.location.href,
+          licenseCode
         );
       })
       .catch((error) => {
@@ -680,6 +695,12 @@ export default class LicenciasListObtentor extends NavigationMixin(
       });
   }
 
+  // ========== RESIZE DE COLUMNAS ==========
+
+  handleResizeStart(event) {
+    initColumnResize(this, event, "arpov.colWidths.licenciasListObtentor");
+  }
+
   // ========== LIFECYCLE HOOKS ==========
 
   /**
@@ -687,6 +708,7 @@ export default class LicenciasListObtentor extends NavigationMixin(
    * Actualiza los selects con los valores de sesión
    */
   renderedCallback() {
+    applySavedColumnWidths(this, "arpov.colWidths.licenciasListObtentor");
     // Solo ejecutar si los filtros están renderizados y tenemos valores
     if (
       this.renderFilters &&

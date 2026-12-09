@@ -75,7 +75,8 @@ public without sharing class CrearVentaInformadaLWCController {
 
     /**
      * Campañas agrícolas para lookup con búsqueda en Nueva Venta.
-     * Rango: 2 años atrás y 1 adelante del actual (4 años por cultivo, ej. 2024–2027 si hoy es 2026).
+     * Rango: 2 años atrás y 1 adelante del actual (ej. 2024–2027 si hoy es 2026).
+     * SOJA no incluye el año siguiente: la campaña 2026/27 se informa como 2026.
      * Orden: SOJA, TRIGO, demás cultivos; dentro de cada cultivo año descendente (ej. 2026, 2025).
      */
     @AuraEnabled(Cacheable=true)
@@ -103,7 +104,8 @@ public without sharing class CrearVentaInformadaLWCController {
 
         List<CampanaSortable> ordenadas = new List<CampanaSortable>();
         for (Campana_Agricola__c c : campanas) {
-            if (campanaAnoEnRangoPicklist(c.Ano__c)) {
+            String cultivo = c.Cultivo__r != null ? c.Cultivo__r.Name : null;
+            if (campanaVisibleEnPicklist(c.Ano__c, cultivo)) {
                 ordenadas.add(new CampanaSortable(c));
             }
         }
@@ -212,19 +214,54 @@ public without sharing class CrearVentaInformadaLWCController {
         return Date.today().year() - 2;
     }
 
-    /** Año máximo del rango del picklist (actual + 1). */
+    /** Año máximo del rango del picklist (actual + 1). SOJA corta en el año actual. */
     @TestVisible
     private static Integer anoMaximoCampanaPicklist() {
         return Date.today().year() + 1;
     }
 
     @TestVisible
+    private static Integer anoMaximoCampanaPicklist(String cultivoName) {
+        if (cultivoGrupoOrden(cultivoName) == 0) {
+            return Date.today().year();
+        }
+        return anoMaximoCampanaPicklist();
+    }
+
+    @TestVisible
     private static Boolean campanaAnoEnRangoPicklist(String ano) {
+        return campanaAnoEnRangoPicklist(ano, null);
+    }
+
+    /**
+     * Nueva Venta y plantilla. SOJA no ofrece el año siguiente al actual:
+     * la campaña 2026/27 se carga como 2026, y 2027 generaba cargas incorrectas.
+     */
+    public static Boolean campanaVisibleEnPicklist(String ano, String cultivoName) {
+        return campanaAnoEnRangoPicklist(ano, cultivoName);
+    }
+
+    /** Mensaje si SOJA informa el año siguiente (2027 para la campaña 2026/27). */
+    public static String mensajeCampanaSojaNoVisible(String ano, String cultivoName) {
+        if (cultivoGrupoOrden(cultivoName) != 0 || campanaVisibleEnPicklist(ano, cultivoName)) {
+            return null;
+        }
+        Integer clave = anoClaveOrden(ano);
+        if (clave == 9999 || clave <= Date.today().year()) {
+            return null;
+        }
+        return 'Para SOJA informá el año de inicio de la campaña ('
+            + Date.today().year()
+            + '). No uses ' + clave + '.';
+    }
+
+    @TestVisible
+    private static Boolean campanaAnoEnRangoPicklist(String ano, String cultivoName) {
         Integer clave = anoClaveOrden(ano);
         if (clave == 9999) {
             return false;
         }
-        return clave >= anoMinimoCampanaPicklist() && clave <= anoMaximoCampanaPicklist();
+        return clave >= anoMinimoCampanaPicklist() && clave <= anoMaximoCampanaPicklist(cultivoName);
     }
 
     @TestVisible
@@ -436,15 +473,19 @@ public without sharing class CrearVentaInformadaLWCController {
             'Remito de Devolución'
         });
 
-        // Campañas agrícolas activas (formato Name: ej. "SOJA - 25/26").
+        // Campañas agrícolas (formato Name: ej. "2026 - SOJA"). SOJA sin el año siguiente.
         Set<String> campanasSet = new Set<String>();
         for (Campana_Agricola__c c : [
-            SELECT Name
+            SELECT Name, Ano__c, Cultivo__r.Name
             FROM Campana_Agricola__c
             WHERE Name != null
             ORDER BY Name DESC
             LIMIT 200
         ]) {
+            String cultivo = c.Cultivo__r != null ? c.Cultivo__r.Name : null;
+            if (!campanaVisibleEnPicklist(c.Ano__c, cultivo)) {
+                continue;
+            }
             campanasSet.add(c.Name);
         }
         List<String> campanas = new List<String>(campanasSet);
@@ -487,7 +528,7 @@ public without sharing class CrearVentaInformadaLWCController {
 
     public static Account resolveOriginanteAccount(Id originanteAccountId) {
         if (originanteAccountId == null) {
-            throw new AuraHandledException(Label.VENTA_INF_Cuenta_Originante_Requerida);
+            throw new AuraHandledException('Debe seleccionar la cuenta originante.');
         }
         List<Account> accs = [
             SELECT Id, Name, Type, N_CUIT__c, RecordType.DeveloperName
@@ -496,7 +537,7 @@ public without sharing class CrearVentaInformadaLWCController {
             LIMIT 1
         ];
         if (accs.isEmpty()) {
-            throw new AuraHandledException(Label.VENTA_INF_Cuenta_Originante_No_Encontrada);
+            throw new AuraHandledException('Cuenta originante no encontrada.');
         }
         Account acc = accs[0];
         if (
@@ -504,10 +545,10 @@ public without sharing class CrearVentaInformadaLWCController {
             && acc.RecordType.DeveloperName != 'Distribuidor'
             && acc.RecordType.DeveloperName != 'Obtentor'
         ) {
-            throw new AuraHandledException(Label.VENTA_INF_Cuenta_Originante_Rol_Invalido);
+            throw new AuraHandledException('La cuenta originante debe ser Distribuidor u Obtentor.');
         }
         if (String.isBlank(acc.N_CUIT__c)) {
-            throw new AuraHandledException(Label.VENTA_INF_Cuenta_Originante_Sin_Cuit);
+            throw new AuraHandledException('La cuenta originante no tiene CUIT cargado.');
         }
         return acc;
     }
@@ -526,7 +567,7 @@ public without sharing class CrearVentaInformadaLWCController {
 
         // Ticket 2444: Kilos Totales obligatorio; sin mínimo de 20 kg al guardar.
         if (venta.Cantidad_de_Bolsas__c == null) {
-            throw new AuraHandledException(Label.VENTA_INF_Falta_Kilos_Totales);
+            throw new AuraHandledException('Falta Kilos Totales.');
         }
         // if (venta.Cantidad_de_Bolsas__c < 0) {
         //     throw new AuraHandledException('Kilos Totales no puede ser negativo.');
@@ -534,17 +575,17 @@ public without sharing class CrearVentaInformadaLWCController {
 
         String networkId = Network.getNetworkId();
         if (networkId != null) {
-            Account userAccont = [SELECT Account.N_CUIT__c, Account.RecordType.DeveloperName, Account.Type FROM User WHERE id =: UserInfo.getUserId()].Account;
+            Account userAccont = [SELECT Account.N_CUIT__c, Account.RecordType.DeveloperName, Account.Type, Account.Habilitado_Importar_Ventas__c FROM User WHERE id =: UserInfo.getUserId()].Account;
             Id accountId;
             
-            if(userAccont == null) throw new AuraHandledException(Label.VENTA_INF_Usuario_Sin_Cuenta);
+            if(userAccont == null) throw new AuraHandledException('El usuario no posee una cuenta asociada');
             accountId = userAccont.Id;
 
             Boolean isPortalObtentor = [SELECT Name FROM Network WHERE id =:networkId].Name == 'Sembrá Evolución Obtentor';
 
-            if (isPortalObtentor && userAccont.RecordType.DeveloperName != 'Obtentor') throw new AuraHandledException(Label.VENTA_INF_Solo_Obtentor_Importa);
+            if (isPortalObtentor && userAccont.RecordType.DeveloperName != 'Obtentor') throw new AuraHandledException('Sólo usuarios obtentores pueden importar ventas');
 
-            if (!isPortalObtentor && userAccont.RecordType.DeveloperName != 'Distribuidor' && userAccont.N_CUIT__c != '30500120882') throw new AuraHandledException(Label.VENTA_INF_Solo_Distribuidor_Importa);
+            if (!isPortalObtentor && userAccont.RecordType.DeveloperName != 'Distribuidor' && !userAccont.Habilitado_Importar_Ventas__c) throw new AuraHandledException('Sólo usuarios distribuidores pueden importar ventas');
 
             List<Account> cuentas = isPortalObtentor ? 
                 [
@@ -561,7 +602,7 @@ public without sharing class CrearVentaInformadaLWCController {
         
             if (isPortalObtentor) {
                 if (String.isBlank(venta.CUIT_Originante__c)) {
-                    throw new AuraHandledException(Label.VENTA_INF_Falta_Cuit_Originante);
+                    throw new AuraHandledException('Falta CUIT Originante.');
                 }
                 Account originante = VentasInformadasCuitResolver.resolveCuentaPorCuit(
                     venta.CUIT_Originante__c,
@@ -569,7 +610,7 @@ public without sharing class CrearVentaInformadaLWCController {
                     cuentasPorCuit.get(venta.CUIT_Originante__c)
                 );
                 if (originante == null) {
-                    throw new AuraHandledException(Label.VENTA_INF_Distribuidor_No_Encontrado);
+                    throw new AuraHandledException('No existe cuenta distribuidora con el CUIT_Originante__c');
                 }
                 venta.Originante__c = originante.Id;
                 VentasInformadasCuitResolver.aplicarRolOriginante(venta, originante);
@@ -578,14 +619,14 @@ public without sharing class CrearVentaInformadaLWCController {
                 if (venta.CUIT_Originante__c == userAccont.N_CUIT__c) {
                     venta.Originante__c = accountId;
                     VentasInformadasCuitResolver.aplicarRolOriginante(venta, userAccont);
-                } else throw new AuraHandledException(Label.VENTA_INF_Cuit_Originante_Propio);
+                } else throw new AuraHandledException('El cuit originante debe ser igual al propio');
             }
         } else if (originanteAccountId != null) {
             aplicarOriginanteCore(venta, originanteAccountId);
         } else if (Test.isRunningTest()) {
             // Tests unitarios sin comunidad ni cuenta originante explícita.
         } else {
-            throw new AuraHandledException(Label.VENTA_INF_Cuenta_Originante_Antes_Guardar);
+            throw new AuraHandledException('Debe seleccionar la cuenta originante antes de guardar.');
         }
 
         // Venta Interna: respeta el checkbox del formulario; si no vino marcado, infiere por CUITs iguales.
@@ -595,7 +636,7 @@ public without sharing class CrearVentaInformadaLWCController {
         }
 
         if (String.isBlank(variedadId)) {
-            throw new AuraHandledException(Label.VENTA_INF_Variedad_Inexistente);
+            throw new AuraHandledException('Debes seleccionar una Variedad existente en Salesforce.');
         }
         Variedad__c variedad = [
             SELECT Id, Cultivar_INASE__c, Cultivo__c, Obtentor_Comercializa__c
@@ -633,8 +674,17 @@ public without sharing class CrearVentaInformadaLWCController {
         }
 
 
-        List<Campana_Agricola__c> campana = [SELECT Id, Ano__c, Cultivo__c FROM Campana_Agricola__c WHERE Id = :venta.Campana_Agricola__c];
+        List<Campana_Agricola__c> campana = [
+            SELECT Id, Ano__c, Cultivo__c, Cultivo__r.Name
+            FROM Campana_Agricola__c
+            WHERE Id = :venta.Campana_Agricola__c
+        ];
         if(!campana.isEmpty()) {
+            String cultivoCampana = campana[0].Cultivo__r != null ? campana[0].Cultivo__r.Name : null;
+            String msgSoja = mensajeCampanaSojaNoVisible(campana[0].Ano__c, cultivoCampana);
+            if (msgSoja != null) {
+                throw new AuraHandledException(msgSoja);
+            }
             venta.Campana_de_Ventas__c = campana[0].Ano__c;
             venta.Cultivo__c = campana[0].Cultivo__c;
         }
@@ -652,6 +702,10 @@ public without sharing class CrearVentaInformadaLWCController {
         if(ventas.size() > 0) {
             venta.Resultado__c = 'Ya existe una venta con mismo cuit/variedad/cantidad/campaña';
             venta.Estado__c = 'Preprocesado';
+        } else {
+            VentasInformadasDuplicateUtil.marcarDuplicadoCruzadoNeogen(
+                new List<Ventas_Informadas__c>{ venta }
+            );
         }
         
         insert venta;
