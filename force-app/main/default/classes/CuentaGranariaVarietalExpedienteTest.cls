@@ -535,4 +535,282 @@ private class CuentaGranariaVarietalExpedienteTest {
       'Una cesión sola (sin entrega) no debe abrir expediente'
     );
   }
+
+  /**
+   * SE-413 (CES-9): cesión y DESPUÉS una entrega (la última transacción es la
+   * entrega) deja la variedad debajo de -4 t, abre expediente y la tonelada
+   * de cesión queda vinculada.
+   */
+  @isTest
+  static void testCesionYEntregaAbreYVinculaCesion() {
+    habilitarExpedientes();
+    Cultivo__c cultivo = [SELECT Id FROM Cultivo__c LIMIT 1];
+    Campana_Agricola__c campana = [SELECT Id FROM Campana_Agricola__c LIMIT 1];
+    Account productor = [
+      SELECT Id
+      FROM Account
+      WHERE N_CUIT__c = '30502874353'
+      LIMIT 1
+    ];
+    Variedad__c variedadBase = [
+      SELECT Id, Obtentor_Comercializa__c
+      FROM Variedad__c
+      LIMIT 1
+    ];
+    Cuenta_Granaria__c cg = [SELECT Id FROM Cuenta_Granaria__c LIMIT 1];
+
+    Variedad__c variedad = new Variedad__c(
+      Name = 'VARIEDAD CESION ENTREGA',
+      Cultivo__c = cultivo.Id,
+      Biotecnologia__c = 'Convencional',
+      Uso_Comercial_Dureza__c = 'PAN',
+      Obtentor_Comercializa__c = variedadBase.Obtentor_Comercializa__c
+    );
+    insert variedad;
+
+    Detalle_Variedad_CG__c subCuenta = new Detalle_Variedad_CG__c(
+      Cuenta_Granaria__c = cg.Id,
+      Variedad__c = variedad.Id,
+      Clave_Varietal__c = cg.Id + '|' + variedad.Id,
+      Saldo_Variedad__c = -20
+    );
+    insert subCuenta;
+
+    // 1) cesión (Cedida) primero
+    Tonelada__c tnCesion = new Tonelada__c(
+      Productor__c = productor.Id,
+      Campania__c = campana.Id,
+      Cultivo__c = cultivo.Id,
+      Variedad__c = variedad.Id,
+      Detalle_Variedad_CG__c = subCuenta.Id,
+      Cuenta_Granaria__c = cg.Id,
+      Origen__c = 'Cesión HT',
+      Signo__c = -1,
+      Cantidad__c = 5,
+      Etapa__c = 'Cedida',
+      Fecha_Inicio__c = Date.today().addDays(-2)
+    );
+    insert tnCesion;
+
+    // 2) entrega (escáner) después -> última transacción
+    Tonelada__c tnEntrega = new Tonelada__c(
+      Productor__c = productor.Id,
+      Campania__c = campana.Id,
+      Cultivo__c = cultivo.Id,
+      Variedad__c = variedad.Id,
+      Detalle_Variedad_CG__c = subCuenta.Id,
+      Cuenta_Granaria__c = cg.Id,
+      Origen__c = 'Escáner varietal',
+      Signo__c = -1,
+      Cantidad__c = 20,
+      Etapa__c = 'Cobrada',
+      Fecha_Inicio__c = Date.today().addDays(-1)
+    );
+    insert tnEntrega;
+
+    Test.startTest();
+    CuentaGranariaVarietalExpedienteService.abrirExpedientesVarietales();
+    Test.stopTest();
+
+    List<Expediente_de_Negativos__c> exps = [
+      SELECT Id
+      FROM Expediente_de_Negativos__c
+      WHERE Detalle_Variedad_CG__c = :subCuenta.Id
+    ];
+    System.assertEquals(
+      1,
+      exps.size(),
+      'La entrega (última transacción) debe abrir el expediente'
+    );
+
+    Tonelada__c tnCesionActualizada = [
+      SELECT Expediente_de_Negativos__c
+      FROM Tonelada__c
+      WHERE Id = :tnCesion.Id
+    ];
+    System.assertNotEquals(
+      null,
+      tnCesionActualizada.Expediente_de_Negativos__c,
+      'La tonelada de cesión debe quedar vinculada al expediente'
+    );
+  }
+
+  /**
+   * SE-413 (CES-4a): entrega y DESPUÉS una cesión (la última transacción es
+   * la cesión) NO abre expediente, aunque exista una entrega anterior.
+   */
+  @isTest
+  static void testEntregaLuegoCesionNoAbre() {
+    habilitarExpedientes();
+    Cultivo__c cultivo = [SELECT Id FROM Cultivo__c LIMIT 1];
+    Campana_Agricola__c campana = [SELECT Id FROM Campana_Agricola__c LIMIT 1];
+    Account productor = [
+      SELECT Id
+      FROM Account
+      WHERE N_CUIT__c = '30502874353'
+      LIMIT 1
+    ];
+    Variedad__c variedadBase = [
+      SELECT Id, Obtentor_Comercializa__c
+      FROM Variedad__c
+      LIMIT 1
+    ];
+    Cuenta_Granaria__c cg = [SELECT Id FROM Cuenta_Granaria__c LIMIT 1];
+
+    Variedad__c variedad = new Variedad__c(
+      Name = 'VARIEDAD ENTREGA CESION',
+      Cultivo__c = cultivo.Id,
+      Biotecnologia__c = 'Convencional',
+      Uso_Comercial_Dureza__c = 'PAN',
+      Obtentor_Comercializa__c = variedadBase.Obtentor_Comercializa__c
+    );
+    insert variedad;
+
+    Detalle_Variedad_CG__c subCuenta = new Detalle_Variedad_CG__c(
+      Cuenta_Granaria__c = cg.Id,
+      Variedad__c = variedad.Id,
+      Clave_Varietal__c = cg.Id + '|' + variedad.Id,
+      Saldo_Variedad__c = -20
+    );
+    insert subCuenta;
+
+    // 1) entrega (escáner) primero
+    insert new Tonelada__c(
+      Productor__c = productor.Id,
+      Campania__c = campana.Id,
+      Cultivo__c = cultivo.Id,
+      Variedad__c = variedad.Id,
+      Detalle_Variedad_CG__c = subCuenta.Id,
+      Cuenta_Granaria__c = cg.Id,
+      Origen__c = 'Escáner varietal',
+      Signo__c = -1,
+      Cantidad__c = 20,
+      Etapa__c = 'Cobrada',
+      Fecha_Inicio__c = Date.today().addDays(-2)
+    );
+
+    // 2) cesión (Cedida) después -> última transacción
+    insert new Tonelada__c(
+      Productor__c = productor.Id,
+      Campania__c = campana.Id,
+      Cultivo__c = cultivo.Id,
+      Variedad__c = variedad.Id,
+      Detalle_Variedad_CG__c = subCuenta.Id,
+      Cuenta_Granaria__c = cg.Id,
+      Origen__c = 'Cesión HT',
+      Signo__c = -1,
+      Cantidad__c = 5,
+      Etapa__c = 'Cedida',
+      Fecha_Inicio__c = Date.today().addDays(-1)
+    );
+
+    Test.startTest();
+    Integer creados = CuentaGranariaVarietalExpedienteService.abrirExpedientesVarietales();
+    Test.stopTest();
+
+    List<Expediente_de_Negativos__c> exps = [
+      SELECT Id
+      FROM Expediente_de_Negativos__c
+      WHERE Detalle_Variedad_CG__c = :subCuenta.Id
+    ];
+    System.assertEquals(
+      0,
+      exps.size(),
+      'Si la última transacción es una cesión, no debe abrir expediente'
+    );
+  }
+
+  /**
+   * SE-413 (CES-4b / CES-9): una cesión entrante (Recibida) suma como crédito
+   * y cierra el expediente abierto del receptor.
+   */
+  @isTest
+  static void testCesionEntranteCierraExpediente() {
+    habilitarExpedientes();
+    Cultivo__c cultivo = [SELECT Id FROM Cultivo__c LIMIT 1];
+    Campana_Agricola__c campana = [SELECT Id FROM Campana_Agricola__c LIMIT 1];
+    Account productor = [
+      SELECT Id
+      FROM Account
+      WHERE N_CUIT__c = '30502874353'
+      LIMIT 1
+    ];
+    Variedad__c variedad = [SELECT Id FROM Variedad__c LIMIT 1];
+    Cuenta_Granaria__c cg = [SELECT Id FROM Cuenta_Granaria__c LIMIT 1];
+    Detalle_Variedad_CG__c subCuenta = [
+      SELECT Id
+      FROM Detalle_Variedad_CG__c
+      LIMIT 1
+    ];
+
+    CuentaGranariaVarietalExpedienteService.abrirExpedientesVarietales();
+
+    insert new Tonelada__c(
+      Productor__c = productor.Id,
+      Campania__c = campana.Id,
+      Cultivo__c = cultivo.Id,
+      Variedad__c = variedad.Id,
+      Detalle_Variedad_CG__c = subCuenta.Id,
+      Cuenta_Granaria__c = cg.Id,
+      Origen__c = 'Cesión HT',
+      Signo__c = 1,
+      Cantidad__c = 30,
+      Etapa__c = 'Recibida',
+      Fecha_Inicio__c = Date.today()
+    );
+
+    Test.startTest();
+    CuentaGranariaVarietalCreditoService.recalcularCreditos(
+      productor.Id,
+      cultivo.Id,
+      campana.Id
+    );
+    Test.stopTest();
+
+    Expediente_de_Negativos__c exp = [
+      SELECT Estado_de_la_Etapa__c
+      FROM Expediente_de_Negativos__c
+      WHERE Detalle_Variedad_CG__c = :subCuenta.Id
+      LIMIT 1
+    ];
+    System.assertEquals(
+      'Finalizado',
+      exp.Estado_de_la_Etapa__c,
+      'La cesión entrante debe cerrar el expediente'
+    );
+  }
+
+  /**
+   * SE-413 (CES-9): una variedad que vuelve a quedar negativa después del
+   * cierre abre un expediente nuevo (el cerrado no se reabre).
+   */
+  @isTest
+  static void testReabreExpedienteTrasCierre() {
+    habilitarExpedientes();
+    Detalle_Variedad_CG__c subCuenta = [
+      SELECT Id
+      FROM Detalle_Variedad_CG__c
+      LIMIT 1
+    ];
+
+    Test.startTest();
+    Integer creados = CuentaGranariaVarietalExpedienteService.abrirExpedientesVarietales();
+
+    subCuenta.Saldo_Variedad__c = 5;
+    update subCuenta;
+    Integer cerrados = CuentaGranariaVarietalExpedienteService.cerrarExpedientesRegularizados();
+
+    subCuenta.Saldo_Variedad__c = -10;
+    update subCuenta;
+    Integer reabiertos = CuentaGranariaVarietalExpedienteService.abrirExpedientesVarietales();
+    Test.stopTest();
+
+    System.assertEquals(1, creados, 'Debe abrir el primer expediente');
+    System.assertEquals(1, cerrados, 'Debe cerrar al regularizar el saldo');
+    System.assertEquals(
+      1,
+      reabiertos,
+      'Debe abrir un expediente nuevo al volver a quedar negativa'
+    );
+  }
 }

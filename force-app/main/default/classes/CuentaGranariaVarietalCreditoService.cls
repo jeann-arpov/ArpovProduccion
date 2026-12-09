@@ -676,7 +676,8 @@ public without sharing class CuentaGranariaVarietalCreditoService {
         AND Etapa__c != 'Pendiente'
         AND (Origen__c = :ORIGEN_ESCANER
         OR Origen__c = :ORIGEN_CESION
-        OR Origen__c = :ORIGEN_BOLSATECH)
+        OR Origen__c = :ORIGEN_BOLSATECH
+        OR Origen__c = :ORIGEN_COMPRA_SF)
         AND Signo__c = -1
     ];
     Decimal debito = arDebito.get('total') != null
@@ -714,7 +715,8 @@ public without sharing class CuentaGranariaVarietalCreditoService {
         AND Etapa__c != 'Pendiente'
         AND (Origen__c = :ORIGEN_ESCANER
         OR Origen__c = :ORIGEN_CESION
-        OR Origen__c = :ORIGEN_BOLSATECH)
+        OR Origen__c = :ORIGEN_BOLSATECH
+        OR Origen__c = :ORIGEN_COMPRA_SF)
         AND Signo__c = -1
       GROUP BY Variedad__c
     ]) {
@@ -799,13 +801,16 @@ public without sharing class CuentaGranariaVarietalCreditoService {
         AND Campania__c = :campanaId
         AND Variedad__c != NULL
         AND ((Origen__c = :ORIGEN_COMPRA_SF
-        AND Etapa__c != 'Pendiente')
+        AND Etapa__c != 'Pendiente'
+        AND Cantidad_con_Signo__c > 0
+        AND Fecha_Inicio__c <= TODAY)
         OR (Origen__c = :ORIGEN_COMPRA_HT
         AND Etapa__c IN :ETAPAS_VARIETALES
         AND (HT_Id__r.Linea_de_Compra_HT__r.Tipo_de_Compra__c != :TIPO_COMPRA_FUTURA
         OR Fecha_Inicio__c <= TODAY))
         OR (Origen__c = :ORIGEN_CESION
-        AND Etapa__c = :ETAPA_RECIBIDA))
+        AND Etapa__c = :ETAPA_RECIBIDA
+        AND Fecha_Inicio__c <= TODAY))
     ]) {
       Decimal toneladas = tn.Cantidad_con_Signo__c != null
         ? tn.Cantidad_con_Signo__c

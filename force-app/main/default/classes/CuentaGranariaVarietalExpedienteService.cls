@@ -9,6 +9,7 @@
 public with sharing class CuentaGranariaVarietalExpedienteService {
   private static final String ORIGEN_ESCANER = 'Escáner varietal';
   private static final String ORIGEN_BOLSATECH = 'BolsaTech';
+  private static final String ORIGEN_CESION = 'Cesión HT';
 
   /**
    * Resultado del procesamiento: expedientes creados, cerrados y errores.
@@ -69,7 +70,9 @@ public with sharing class CuentaGranariaVarietalExpedienteService {
     if (campanaAno == null) {
       return 0;
     }
-    Set<String> subCuentasConEntrega = obtenerSubCuentasConEntrega(campanaAno);
+    Set<String> subCuentasConUltimaEntrega = obtenerSubCuentasConUltimaEntrega(
+      campanaAno
+    );
 
     List<Expediente_de_Negativos__c> expedientes = new List<Expediente_de_Negativos__c>();
     for (Detalle_Variedad_CG__c sc : [
@@ -94,7 +97,7 @@ public with sharing class CuentaGranariaVarietalExpedienteService {
         continue;
       }
       if (
-        !subCuentasConEntrega.contains(
+        !subCuentasConUltimaEntrega.contains(
           String.valueOf(sc.Cuenta_Granaria__c) +
             '|' +
             String.valueOf(sc.Variedad__c)
@@ -313,26 +316,44 @@ public with sharing class CuentaGranariaVarietalExpedienteService {
   }
 
   /**
-   * SE-413 (CES-4a): claves (cgId|variedadId) que tienen al menos una entrega
-   * (débito de Escáner varietal o BolsaTech) en la campaña en curso. El
-   * expediente se abre solo por entregas: una cesión sola no debe abrir.
+   * SE-413 (CES-4a): claves (cgId|variedadId) cuya última transacción de
+   * débito vigente (la más reciente por Fecha_Inicio) es una ENTREGA
+   * (Escáner varietal o BolsaTech). El expediente se abre solo por entregas:
+   * si la última transacción de débito fue una cesión, no abre (aunque exista
+   * una entrega anterior).
    */
-  private static Set<String> obtenerSubCuentasConEntrega(String campanaAno) {
-    Set<String> claves = new Set<String>();
-    for (AggregateResult ar : [
-      SELECT Cuenta_Granaria__c cgId, Variedad__c variedadId
+  private static Set<String> obtenerSubCuentasConUltimaEntrega(
+    String campanaAno
+  ) {
+    Map<String, String> origenUltimoPorClave = new Map<String, String>();
+    for (Tonelada__c tn : [
+      SELECT Cuenta_Granaria__c, Variedad__c, Origen__c
       FROM Tonelada__c
       WHERE
-        Origen__c IN (:ORIGEN_ESCANER, :ORIGEN_BOLSATECH)
-        AND Signo__c = -1
+        Signo__c = -1
+        AND Etapa__c != 'Pendiente'
+        AND Fecha_Inicio__c <= TODAY
         AND Variedad__c != NULL
         AND Cuenta_Granaria__c != NULL
         AND Cuenta_Granaria__r.Campania__r.Ano__c = :campanaAno
-      GROUP BY Cuenta_Granaria__c, Variedad__c
+        AND Origen__c IN (:ORIGEN_ESCANER, :ORIGEN_CESION, :ORIGEN_BOLSATECH)
+      ORDER BY Fecha_Inicio__c DESC, CreatedDate DESC
     ]) {
-      Id cgId = (Id) ar.get('cgId');
-      Id variedadId = (Id) ar.get('variedadId');
-      claves.add(String.valueOf(cgId) + '|' + String.valueOf(variedadId));
+      String clave =
+        String.valueOf(tn.Cuenta_Granaria__c) +
+        '|' +
+        String.valueOf(tn.Variedad__c);
+      if (!origenUltimoPorClave.containsKey(clave)) {
+        origenUltimoPorClave.put(clave, tn.Origen__c);
+      }
+    }
+
+    Set<String> claves = new Set<String>();
+    for (String clave : origenUltimoPorClave.keySet()) {
+      String origen = origenUltimoPorClave.get(clave);
+      if (origen == ORIGEN_ESCANER || origen == ORIGEN_BOLSATECH) {
+        claves.add(clave);
+      }
     }
     return claves;
   }
