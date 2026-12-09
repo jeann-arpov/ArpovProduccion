@@ -82,7 +82,6 @@ export default class LicenciasListProductor extends NavigationMixin(
     },
     { label: "Comercio", fieldName: "comercio" },
     { label: "Email", fieldName: "emailDisplay", type: "mailto" },
-    { label: "Teléfono", fieldName: "telefonoDisplay" },
     { label: "Ver detalle", fieldName: "acciones", type: "action" }
   ];
 
