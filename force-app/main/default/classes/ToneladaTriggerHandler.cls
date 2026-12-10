@@ -480,6 +480,10 @@ public without sharing class ToneladaTriggerHandler {
         Cuenta_Granaria__c IN :cuentasQueProcesar
         AND Fecha_Inicio__c <= TODAY
         AND Etapa__c NOT IN ('Pendiente', 'Cancelada por NC')
+        AND (
+          HT_Id__c = null
+          OR HT_Id__r.Linea_de_Compra_HT__r.Estado__c != 'Cancelada por NC'
+        )
         AND Origen__c != 'Balance Anual'
       GROUP BY Cuenta_Granaria__c
     ]) {
