@@ -727,24 +727,30 @@ export default class AdhesionPph extends LightningElement {
   }
 
   async enviar() {
-    if (
-      this.isDraft &&
-      !(await this.ensureSavedHectareas({ volverSiFalta: true }))
-    )
-      return;
+    if (this.enviando) return;
+    this.enviando = true;
+    try {
+      if (
+        this.isDraft &&
+        !(await this.ensureSavedHectareas({ volverSiFalta: true }))
+      )
+        return;
 
-    let enviado = false;
-    await this.doRequest(async () => {
-      await sendAdhesion({ planId: this.plan.Id });
-      this.plan = { ...this.plan, Estado__c: "En Revisión" };
-      this.currentModal = "en-revision";
-      enviado = true;
-      this.trackEnviado();
-    });
-    if (enviado && this.plan.Tiene_Hts_Pendientes__c == true) {
-      this.onWarning(
-        "La adhesión de las HTs que se encuentran pendientes de pago está atada al pago en tiempo y forma de las mismas"
-      );
+      let enviado = false;
+      await this.doRequest(async () => {
+        await sendAdhesion({ planId: this.plan.Id });
+        this.plan = { ...this.plan, Estado__c: "En Revisión" };
+        this.currentModal = "en-revision";
+        enviado = true;
+        this.trackEnviado();
+      });
+      if (enviado && this.plan.Tiene_Hts_Pendientes__c == true) {
+        this.onWarning(
+          "La adhesión de las HTs que se encuentran pendientes de pago está atada al pago en tiempo y forma de las mismas"
+        );
+      }
+    } finally {
+      this.enviando = false;
     }
   }
 

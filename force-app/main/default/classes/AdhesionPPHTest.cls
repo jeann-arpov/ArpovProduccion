@@ -448,4 +448,110 @@ public class AdhesionPPHTest {
       'Si solo hay cancelados, debe devolver null para permitir re-adhesión'
     );
   }
+
+  @isTest
+  static void segundoEnvioNoDuplicaHectareas() {
+    Id planId = crearPlanConHectareas(System.today().addDays(2));
+    AdhesionPPH.acceptTerms(planId);
+    AdhesionPPH.sendAdhesion(planId);
+
+    Integer hectareas = [
+      SELECT COUNT()
+      FROM Hectareas_Tecnologicas__c
+      WHERE Plan_de_Siembra__c = :planId AND Origen__c = 'PPH'
+    ];
+    System.assert(hectareas > 0);
+
+    Boolean rechazo = false;
+    try {
+      AdhesionPPH.sendAdhesion(planId);
+    } catch (AuraHandledException e) {
+      rechazo = e.getMessage() == Label.PPH_Plan_Estado_Invalido;
+    }
+
+    System.assert(rechazo, 'El segundo envío tiene que rechazarse');
+    System.assertEquals(
+      hectareas,
+      [
+        SELECT COUNT()
+        FROM Hectareas_Tecnologicas__c
+        WHERE Plan_de_Siembra__c = :planId AND Origen__c = 'PPH'
+      ]
+    );
+  }
+
+  @isTest
+  static void envioNoRepiteLineaNiSaldoQueYaExisten() {
+    Id planId = crearPlanConHectareas(System.today().addDays(2));
+    AdhesionPPH.acceptTerms(planId);
+
+    Linea_PPH__c linea = [
+      SELECT Id, Variedad__c, Establecimiento_PPH__c
+      FROM Linea_PPH__c
+      WHERE Establecimiento_PPH__r.Plan_de_siembra__c = :planId
+      LIMIT 1
+    ];
+    linea.Cantidad_Declarada__c = 1;
+    update linea;
+
+    Account productor = CrearCompraController.getAccount();
+    Id cultivoId = [SELECT Cultivo__c FROM Parametro_PPH__c LIMIT 1].Cultivo__c;
+    insert new List<Hectareas_Tecnologicas__c>{
+      new Hectareas_Tecnologicas__c(
+        Fecha_Inicio__c = Date.today().addDays(-10),
+        Fecha_Fin__c = Date.today().addDays(-1),
+        Signo__c = -1,
+        Cantidad__c = 1,
+        Productor__c = productor.Id,
+        Biotecnologia__c = 'Enlist E3',
+        Cultivo__c = cultivoId,
+        Variedad__c = linea.Variedad__c,
+        Origen__c = 'PPH',
+        Plan_de_Siembra__c = planId,
+        Linea_PPH__c = linea.Id,
+        Establecimiento_PPH__c = linea.Establecimiento_PPH__c,
+        Etapa__c = 'Aplicada',
+        Tipo_de_Movimiento__c = 'D',
+        Saldo_PPH__c = false
+      ),
+      new Hectareas_Tecnologicas__c(
+        Fecha_Inicio__c = Date.today().addDays(-10),
+        Fecha_Fin__c = Date.today().addDays(-1),
+        Signo__c = -1,
+        Cantidad__c = 2,
+        Productor__c = productor.Id,
+        Biotecnologia__c = 'Enlist E3',
+        Cultivo__c = cultivoId,
+        Variedad__c = linea.Variedad__c,
+        Origen__c = 'PPH',
+        Plan_de_Siembra__c = planId,
+        Etapa__c = 'Aplicada',
+        Tipo_de_Movimiento__c = 'D',
+        Saldo_PPH__c = true
+      )
+    };
+
+    AdhesionPPH.sendAdhesion(planId);
+
+    System.assertEquals(
+      1,
+      [
+        SELECT COUNT()
+        FROM Hectareas_Tecnologicas__c
+        WHERE Plan_de_Siembra__c = :planId AND Linea_PPH__c = :linea.Id
+      ]
+    );
+    System.assertEquals(
+      1,
+      [
+        SELECT COUNT()
+        FROM Hectareas_Tecnologicas__c
+        WHERE
+          Plan_de_Siembra__c = :planId
+          AND Origen__c = 'PPH'
+          AND Saldo_PPH__c = TRUE
+          AND Variedad__c = :linea.Variedad__c
+      ]
+    );
+  }
 }
