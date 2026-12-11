@@ -60,9 +60,7 @@ trigger CuentaGranariaVarietalCreditoTrigger on Hectareas_Tecnologicas__c(
     if (Trigger.isInsert || Trigger.isUpdate || Trigger.isUndelete) {
       if (
         ht.Campania__c == null &&
-        (ht.Origen__c == 'Compra HT' ||
-        ht.Origen__c == 'Compra SF') &&
-        EstadoVarietal.acreditaCompra(ht.Origen__c, ht.Etapa__c)
+        EstadoVarietal.acreditaCredito(ht.Origen__c, ht.Etapa__c)
       ) {
         htsSinCampania.add(ht.Id);
         continue;

@@ -34,14 +34,91 @@ private class EstadoVarietalTest {
         .values()
     ) {
       if (
-        cfg.Umbral_Estado__c != null &&
+        cfg.Umbral_Apertura_Expediente__c != null &&
         (String.isBlank(cfg.Cultivos_Varietales__c) ||
         cfg.Cultivos_Varietales__c.toUpperCase().contains('TRIGO'))
       ) {
-        esperado = cfg.Umbral_Estado__c;
+        esperado = cfg.Umbral_Apertura_Expediente__c;
         break;
       }
     }
     System.assertEquals(esperado, EstadoVarietal.umbral());
+  }
+
+  /**
+   * SE-428: regla centralizada de crédito por origen/etapa.
+   * Compra HT solo etapas de crédito; Compra SF, Semilla Original y
+   * Semilla Pre Básica todas menos Pendiente.
+   */
+  @isTest
+  static void acreditaCreditoPorOrigenYEtapa() {
+    System.assertEquals(
+      true,
+      EstadoVarietal.acreditaCredito('Compra SF', 'Facturada')
+    );
+    System.assertEquals(
+      false,
+      EstadoVarietal.acreditaCredito('Compra SF', 'Pendiente')
+    );
+    System.assertEquals(
+      true,
+      EstadoVarietal.acreditaCredito('Semilla Original', 'Facturada')
+    );
+    System.assertEquals(
+      true,
+      EstadoVarietal.acreditaCredito('Semilla Pre Básica', 'Cobrada')
+    );
+    System.assertEquals(
+      false,
+      EstadoVarietal.acreditaCredito('Semilla Original', 'Pendiente')
+    );
+    System.assertEquals(
+      true,
+      EstadoVarietal.acreditaCredito('Compra HT', 'Cobrada')
+    );
+    System.assertEquals(
+      true,
+      EstadoVarietal.acreditaCredito('Compra HT', 'Recibida')
+    );
+    System.assertEquals(
+      false,
+      EstadoVarietal.acreditaCredito('Compra HT', 'Aplicada')
+    );
+    System.assertEquals(
+      false,
+      EstadoVarietal.acreditaCredito('Compra HT', 'Cancelada por NC')
+    );
+    System.assertEquals(
+      false,
+      EstadoVarietal.acreditaCredito('Cesión HT', 'Cobrada')
+    );
+  }
+
+  /**
+   * Cobertura de helpers de estado/saldo usados por la vista varietal.
+   */
+  @isTest
+  static void helpersDeEstadoYSaldo() {
+    System.assertEquals(
+      EstadoVarietal.DEBE_REGULARIZAR,
+      EstadoVarietal.calcularVista(-1, 0)
+    );
+    System.assertEquals(
+      EstadoVarietal.SIN_ENTREGAS,
+      EstadoVarietal.calcularVista(10, 0)
+    );
+    System.assertEquals(
+      EstadoVarietal.EN_REGLA,
+      EstadoVarietal.calcularVista(10, -5)
+    );
+    System.assertEquals(true, EstadoVarietal.saldoNegativo(-1));
+    System.assertEquals(false, EstadoVarietal.saldoNegativo(0));
+    System.assertEquals(3, EstadoVarietal.tnEntera(2.5));
+    System.assertEquals(7, EstadoVarietal.saldoMostrado(10, 3));
+    System.assertEquals(5, EstadoVarietal.toneladasMostradasARegularizar(0, 5));
+    System.assertEquals(
+      0,
+      EstadoVarietal.toneladasMostradasARegularizar(10, 5)
+    );
   }
 }

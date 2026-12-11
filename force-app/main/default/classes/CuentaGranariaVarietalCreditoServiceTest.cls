@@ -780,4 +780,133 @@ private class CuentaGranariaVarietalCreditoServiceTest {
     insert linea;
     return linea;
   }
+
+  /**
+   * SE-428: Semilla Original y Semilla Pre Básica acreditan con la regla de
+   * Compra SF (todas las etapas menos Pendiente) y la NC resta.
+   */
+  @isTest
+  static void testCreditoSemillaOriginalYPreBasica() {
+    Test_TestUtils.disableFlows();
+
+    Cultivo__c cultivo = Test_TestUtils.crearCultivo('TRIGO', 1, true);
+    Campana_Agricola__c campana = Test_TestUtils.crearCampanaAgricola(
+      '2025',
+      cultivo,
+      Date.today().addDays(-10),
+      Date.today().addDays(10),
+      '2025 - TRIGO',
+      true
+    );
+    Account productor = Test_TestUtils.crearProductor();
+
+    Variedad__c variedad = new Variedad__c(
+      Name = 'SEMILLA428',
+      Cultivo__c = cultivo.Id,
+      Biotecnologia__c = 'Convencional',
+      Uso_Comercial_Dureza__c = 'PAN'
+    );
+    insert variedad;
+
+    insert new Cuenta_Granaria__c(
+      Productor__c = productor.Id,
+      Campania__c = campana.Id,
+      Cultivo__c = cultivo.Id,
+      Tecnologia__c = 'RR1/RR2 - BT/Convencional',
+      Clave_Unica__c = productor.Id +
+        '|' +
+        campana.Id +
+        '|' +
+        cultivo.Id +
+        '|RR1/RR2 - BT/Convencional'
+    );
+
+    insert new List<Tonelada__c>{
+      new Tonelada__c(
+        Productor__c = productor.Id,
+        Cultivo__c = cultivo.Id,
+        Campania__c = campana.Id,
+        Variedad__c = variedad.Id,
+        Biotecnologia__c = 'Convencional',
+        Origen__c = 'Semilla Original',
+        Cantidad__c = 10,
+        Signo__c = 1,
+        Etapa__c = 'Facturada',
+        Fecha_Inicio__c = Date.today().addDays(-5),
+        Fecha_Fin__c = Date.today().addDays(300)
+      ),
+      new Tonelada__c(
+        Productor__c = productor.Id,
+        Cultivo__c = cultivo.Id,
+        Campania__c = campana.Id,
+        Variedad__c = variedad.Id,
+        Biotecnologia__c = 'Convencional',
+        Origen__c = 'Semilla Pre Básica',
+        Cantidad__c = 6,
+        Signo__c = 1,
+        Etapa__c = 'Cobrada',
+        Fecha_Inicio__c = Date.today().addDays(-5),
+        Fecha_Fin__c = Date.today().addDays(300)
+      ),
+      new Tonelada__c(
+        Productor__c = productor.Id,
+        Cultivo__c = cultivo.Id,
+        Campania__c = campana.Id,
+        Variedad__c = variedad.Id,
+        Biotecnologia__c = 'Convencional',
+        Origen__c = 'Semilla Original',
+        Cantidad__c = 4,
+        Signo__c = -1,
+        Etapa__c = 'Cancelada por NC',
+        Fecha_Inicio__c = Date.today().addDays(-5),
+        Fecha_Fin__c = Date.today().addDays(300)
+      ),
+      new Tonelada__c(
+        Productor__c = productor.Id,
+        Cultivo__c = cultivo.Id,
+        Campania__c = campana.Id,
+        Variedad__c = variedad.Id,
+        Biotecnologia__c = 'Convencional',
+        Origen__c = 'Semilla Original',
+        Cantidad__c = 100,
+        Signo__c = 1,
+        Etapa__c = 'Pendiente',
+        Fecha_Inicio__c = Date.today().addDays(-5),
+        Fecha_Fin__c = Date.today().addDays(300)
+      )
+    };
+
+    Test.startTest();
+    CuentaGranariaVarietalCreditoService.recalcularCreditos(
+      productor.Id,
+      cultivo.Id,
+      campana.Id
+    );
+    Test.stopTest();
+
+    Detalle_Variedad_CG__c detalle = [
+      SELECT Credito_Variedad__c, Saldo_Variedad__c
+      FROM Detalle_Variedad_CG__c
+      WHERE Variedad__c = :variedad.Id
+      LIMIT 1
+    ];
+    System.assertEquals(
+      12,
+      detalle.Credito_Variedad__c,
+      'Semilla Original (10) + Pre Básica (6) - NC (4); Pendiente no suma'
+    );
+    System.assertEquals(12, detalle.Saldo_Variedad__c);
+
+    Cuenta_Granaria__c cg = [
+      SELECT Saldo_Cuenta__c
+      FROM Cuenta_Granaria__c
+      WHERE Productor__c = :productor.Id AND Campania__c = :campana.Id
+      LIMIT 1
+    ];
+    System.assertEquals(
+      12,
+      cg.Saldo_Cuenta__c,
+      'Saldo_Cuenta debe ser la suma de las variedades'
+    );
+  }
 }

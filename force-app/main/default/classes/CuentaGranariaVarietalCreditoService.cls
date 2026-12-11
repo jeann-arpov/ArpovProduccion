@@ -34,23 +34,17 @@ public without sharing class CuentaGranariaVarietalCreditoService {
   private static final String ORIGEN_ESCANER = 'Escáner varietal';
   private static final String ORIGEN_CESION = 'Cesión HT';
   private static final String ORIGEN_BOLSATECH = 'BolsaTech';
-  private static final String ORIGEN_COMPRA_SF = 'Compra SF';
-  private static final String ORIGEN_COMPRA_HT = 'Compra HT';
+  private static final String ORIGEN_COMPRA_SF = EstadoVarietal.ORIGEN_COMPRA_SF;
+  private static final String ORIGEN_COMPRA_HT = EstadoVarietal.ORIGEN_COMPRA_HT;
   private static final String ETAPA_RECIBIDA = 'Recibida';
   private static final String TIPO_COMPRA_FUTURA = 'Futura';
-  private static final Set<String> ORIGENES_CREDITO = new Set<String>{
-    ORIGEN_COMPRA_SF,
-    ORIGEN_COMPRA_HT
-  };
+  // SE-428: reglas centralizadas en EstadoVarietal.
+  private static final Set<String> ORIGENES_CREDITO = EstadoVarietal.ORIGENES_CREDITO;
+  private static final Set<String> ORIGENES_SIN_PENDIENTE = EstadoVarietal.ORIGENES_SIN_PENDIENTE;
 
   // SE-392 CP-01: el crédito cuenta compras en Cobrada (y equivalentes).
   // Cancelada por NC y NC Aplicada no entran, ni aunque sus toneladas sigan en la CG.
-  private static final Set<String> ETAPAS_VARIETALES = new Set<String>{
-    'Cobrada',
-    'Acreditada',
-    'Reacreditada',
-    'Recibida'
-  };
+  private static final Set<String> ETAPAS_VARIETALES = EstadoVarietal.ETAPAS_CREDITO_COMPRA;
 
   private static Boolean procesandoCreditos = false;
   private static Boolean completandoCampania = false;
@@ -240,7 +234,7 @@ public without sharing class CuentaGranariaVarietalCreditoService {
         AND Campania__c = :campanaId
         AND Origen__c IN :ORIGENES_CREDITO
         AND Signo__c = 1
-        AND ((Origen__c = :ORIGEN_COMPRA_SF
+        AND ((Origen__c IN :ORIGENES_SIN_PENDIENTE
         AND Etapa__c != 'Pendiente')
         OR (Origen__c = :ORIGEN_COMPRA_HT
         AND Etapa__c IN :ETAPAS_VARIETALES
@@ -276,7 +270,8 @@ public without sharing class CuentaGranariaVarietalCreditoService {
       WHERE Detalle_Variedad_CG__c IN :subCuentaIds
     ]) {
       Boolean linkable =
-        (ht.Origen__c == ORIGEN_COMPRA_SF && ht.Etapa__c != 'Pendiente') ||
+        (ORIGENES_SIN_PENDIENTE.contains(ht.Origen__c) &&
+        ht.Etapa__c != 'Pendiente') ||
         (ht.Origen__c == ORIGEN_COMPRA_HT &&
         ETAPAS_VARIETALES.contains(ht.Etapa__c) &&
         (ht.Linea_de_Compra_HT__r.Tipo_de_Compra__c != TIPO_COMPRA_FUTURA ||
@@ -585,10 +580,7 @@ public without sharing class CuentaGranariaVarietalCreditoService {
     Set<Id> cultivoIds = new Set<Id>();
     for (Tonelada__c tn : toneladas) {
       if (
-        (tn.Origen__c == 'Compra HT' ||
-        tn.Origen__c == 'Compra SF') &&
-        tn.Etapa__c != null &&
-        ETAPAS_VARIETALES.contains(tn.Etapa__c) &&
+        EstadoVarietal.acreditaCredito(tn.Origen__c, tn.Etapa__c) &&
         tn.Cultivo__c != null
       ) {
         cultivoIds.add(tn.Cultivo__c);
@@ -610,10 +602,7 @@ public without sharing class CuentaGranariaVarietalCreditoService {
 
     List<Tonelada__c> aActualizar = new List<Tonelada__c>();
     for (Tonelada__c tn : toneladas) {
-      if (tn.Origen__c != 'Compra HT' && tn.Origen__c != 'Compra SF') {
-        continue;
-      }
-      if (tn.Etapa__c == null || !ETAPAS_VARIETALES.contains(tn.Etapa__c)) {
+      if (!EstadoVarietal.acreditaCredito(tn.Origen__c, tn.Etapa__c)) {
         continue;
       }
       if (tn.Cultivo__c == null || tn.Productor__c == null) {
@@ -756,7 +745,7 @@ public without sharing class CuentaGranariaVarietalCreditoService {
         AND Cultivo__c = :cultivoId
         AND Campania__c = :campanaId
         AND Origen__c IN :ORIGENES_CREDITO
-        AND ((Origen__c = :ORIGEN_COMPRA_SF
+        AND ((Origen__c IN :ORIGENES_SIN_PENDIENTE
         AND Etapa__c != 'Pendiente')
         OR (Origen__c = :ORIGEN_COMPRA_HT
         AND Etapa__c IN :ETAPAS_VARIETALES
@@ -800,9 +789,8 @@ public without sharing class CuentaGranariaVarietalCreditoService {
         AND Cultivo__c = :cultivoId
         AND Campania__c = :campanaId
         AND Variedad__c != NULL
-        AND ((Origen__c = :ORIGEN_COMPRA_SF
+        AND ((Origen__c IN :ORIGENES_SIN_PENDIENTE
         AND Etapa__c != 'Pendiente'
-        AND Cantidad_con_Signo__c > 0
         AND Fecha_Inicio__c <= TODAY)
         OR (Origen__c = :ORIGEN_COMPRA_HT
         AND Etapa__c IN :ETAPAS_VARIETALES
