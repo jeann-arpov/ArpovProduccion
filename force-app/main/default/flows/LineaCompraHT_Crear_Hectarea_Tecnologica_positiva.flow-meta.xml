@@ -52,6 +52,57 @@
     <apiVersion>58.0</apiVersion>
     <areMetricsLoggedToDataCloud>false</areMetricsLoggedToDataCloud>
     <decisions>
+        <name>Debe_crear_la_HT</name>
+        <label>Debe crear la HT?</label>
+        <locationX>176</locationX>
+        <locationY>120</locationY>
+        <defaultConnectorLabel>No</defaultConnectorLabel>
+        <rules>
+            <name>Pasa_a_facturable</name>
+            <conditionLogic>and</conditionLogic>
+            <conditions>
+                <leftValueReference>$Record.Estado__c</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue>
+                    <stringValue>Facturable</stringValue>
+                </rightValue>
+            </conditions>
+            <connector>
+                <targetReference>Buscar_HT_activa</targetReference>
+            </connector>
+            <label>Pasa a Facturable</label>
+        </rules>
+        <rules>
+            <name>Vuelve_de_cancelada</name>
+            <conditionLogic>1 AND (2 OR 3)</conditionLogic>
+            <conditions>
+                <leftValueReference>$Record__Prior.Estado__c</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue>
+                    <stringValue>Cancelada</stringValue>
+                </rightValue>
+            </conditions>
+            <conditions>
+                <leftValueReference>$Record.Estado__c</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue>
+                    <stringValue>Pedido de Facturacion</stringValue>
+                </rightValue>
+            </conditions>
+            <conditions>
+                <leftValueReference>$Record.Estado__c</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue>
+                    <stringValue>Facturada</stringValue>
+                </rightValue>
+            </conditions>
+            <connector>
+                <targetReference>Buscar_HT_activa</targetReference>
+            </connector>
+            <label>Vuelve de Cancelada</label>
+        </rules>
+    </decisions>
+    <decisions>
         <name>Ya_tiene_HT_activa</name>
         <label>Ya tiene HT activa?</label>
         <locationX>176</locationX>
@@ -73,7 +124,7 @@
             <label>Si</label>
         </rules>
     </decisions>
-    <description>Cada vez que una línea de compra HT pasa a estado &quot;Facturable&quot;, se crea la HT con cantidad positiva y etapa = Pendiente. Si la línea ya tiene una HT positiva que no está anulada ni cancelada, no se crea otra.</description>
+    <description>Crea la HT positiva en etapa Pendiente cuando la línea de compra pasa a Facturable. Si la línea vuelve de Cancelada a Pedido de Facturación o Facturada, la vuelve a crear. Si ya tiene una HT positiva que no está anulada ni cancelada, no crea otra.</description>
     <environments>Default</environments>
     <formulas>
         <name>fechaCreacion</name>
@@ -321,15 +372,29 @@ Si es Disponible --&gt; HOY.</description>
         <locationX>50</locationX>
         <locationY>0</locationY>
         <connector>
-            <targetReference>Buscar_HT_activa</targetReference>
+            <targetReference>Debe_crear_la_HT</targetReference>
         </connector>
         <doesRequireRecordChangedToMeetCriteria>true</doesRequireRecordChangedToMeetCriteria>
-        <filterLogic>and</filterLogic>
+        <filterLogic>or</filterLogic>
         <filters>
             <field>Estado__c</field>
             <operator>EqualTo</operator>
             <value>
                 <stringValue>Facturable</stringValue>
+            </value>
+        </filters>
+        <filters>
+            <field>Estado__c</field>
+            <operator>EqualTo</operator>
+            <value>
+                <stringValue>Pedido de Facturacion</stringValue>
+            </value>
+        </filters>
+        <filters>
+            <field>Estado__c</field>
+            <operator>EqualTo</operator>
+            <value>
+                <stringValue>Facturada</stringValue>
             </value>
         </filters>
         <object>Linea_de_Compra_HT__c</object>
