@@ -199,7 +199,9 @@ public without sharing class HomeMulticultivo {
             applyFase(t, camp);
             applyUrgenciaPph(t, param, version);
 
-            String period = camp != null ? formatPeriod(camp.Ano__c) : null;
+            String period = camp != null
+                ? formatPeriod(camp.Ano__c, t.cultivo != null ? t.cultivo.Name : null)
+                : null;
             t.pphPeriod = period;
             t.pphInicioAdhesion = formatDate(param.Fecha_Inicio_Adhesion_PPH__c);
             t.pphAdhesionProxima = param.Fecha_Inicio_Adhesion_PPH__c != null
@@ -275,8 +277,9 @@ public without sharing class HomeMulticultivo {
 
     /**
      * Sin plan: se puede adherir entre el inicio y el fin de adhesión (mismo criterio que AdhesionPPH).
-     * Con plan (cualquier estado salvo Cancelado, igual que Mis PPH): se muestra hasta el fin del ciclo
-     * (adhesión o rectificación 2, la que sea posterior). 'enCurso' = En Preparación, Rectificado, Rechazado, etc.
+     * Un plan Adherido se sigue mostrando aunque haya cerrado la ventana.
+     * El resto de los estados se muestra hasta el fin del ciclo (adhesión o rectificación 2, la posterior)
+     * y después pasa a comprar. 'enCurso' = En Preparación, Rectificado, Rechazado, etc.
      */
     @TestVisible
     private static String resolveVersion(Parametro_PPH__c param, Plan_de_Siembra__c plan, Date today) {
@@ -284,9 +287,9 @@ public without sharing class HomeMulticultivo {
         if (!empezo) return 'comprar';
 
         if (plan != null) {
+            if (plan.Estado__c == 'Adherido') return 'adherido';
             Date finCiclo = getFinCiclo(param);
             if (finCiclo != null && today > finCiclo) return 'comprar';
-            if (plan.Estado__c == 'Adherido') return 'adherido';
             if (plan.Estado__c == 'En Revisión') return 'revision';
             return 'enCurso';
         }
@@ -355,13 +358,15 @@ public without sharing class HomeMulticultivo {
         t.faseHito = 'Cierra la adhesión PPH el ' + formatDate(param.Fecha_Fin_Adhesion_PPH__c);
     }
 
+    @TestVisible
     private static void applyFase(Tarjeta t, Campana_Agricola__c camp) {
         t.hasFase = false;
         t.faseUrgent = false;
         t.faseDias = null;
         if (camp == null) return;
 
-        String period = formatPeriod(camp.Ano__c);
+        String cultivo = t.cultivo != null ? t.cultivo.Name : null;
+        String period = formatPeriod(camp.Ano__c, cultivo);
 
         if (camp.Estado__c == 'En Preparación' && camp.Fecha_de_Inicio__c != null) {
             t.hasFase = true;
@@ -439,11 +444,22 @@ public without sharing class HomeMulticultivo {
     }
 
     public static String formatPeriod(String ano) {
+        return formatPeriod(ano, null);
+    }
+
+    /** Trigo y cebada son de un año. La soja sigue en año cruzado (2026 -> 26/27). */
+    public static String formatPeriod(String ano, String cultivo) {
         if (String.isBlank(ano) || !ano.isNumeric()) return ano;
+        if (esCultivoDeUnAnio(cultivo)) return ano;
         Integer y = Integer.valueOf(ano);
         String a = String.valueOf(Math.mod(y, 100)).leftPad(2, '0');
         String b = String.valueOf(Math.mod(y + 1, 100)).leftPad(2, '0');
         return a + '/' + b;
+    }
+
+    private static Boolean esCultivoDeUnAnio(String cultivo) {
+        if (String.isBlank(cultivo)) return false;
+        return cultivo.equalsIgnoreCase('TRIGO') || cultivo.equalsIgnoreCase('CEBADA');
     }
 
     private static String formatDate(Date d) {
