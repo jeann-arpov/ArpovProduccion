@@ -641,12 +641,15 @@ public without sharing class AdhesionPPH extends ApexErrorHandler {
 
   @AuraEnabled
   public static void sendAdhesion(Id planId) {
+    // El segundo clic espera este registro. Cuando sigue, el plan ya está En Revisión
+    // y getErrorEnvio corta el envío antes de crear otra vez las hectáreas.
     Plan_de_siembra__c plan = [
       SELECT Estado__c, Version__c, Parametro_PPH__c
       FROM Plan_de_siembra__c
       WHERE
         id = :planId
         AND Productor__c = :CrearCompraController.getAccount().id
+      FOR UPDATE
     ];
     Parametro_PPH__c parametro = [
       SELECT
@@ -710,6 +713,21 @@ public without sharing class AdhesionPPH extends ApexErrorHandler {
       parametro.Cultivo__r.Fecha_Vencimiento_de_Tonelada__c
     );
 
+    Set<Id> lineasConDebito = new Set<Id>();
+    Set<Id> variedadesConSaldo = new Set<Id>();
+    for (Hectareas_Tecnologicas__c existente : [
+      SELECT Linea_PPH__c, Saldo_PPH__c, Variedad__c
+      FROM Hectareas_Tecnologicas__c
+      WHERE Plan_de_Siembra__c = :plan.Id AND Origen__c = 'PPH'
+    ]) {
+      if (existente.Linea_PPH__c != null) {
+        lineasConDebito.add(existente.Linea_PPH__c);
+      }
+      if (existente.Saldo_PPH__c == true) {
+        variedadesConSaldo.add(existente.Variedad__c);
+      }
+    }
+
     for (Linea_PPH__c linea : [
       SELECT
         Establecimiento_PPH__c,
@@ -719,6 +737,9 @@ public without sharing class AdhesionPPH extends ApexErrorHandler {
       FROM Linea_PPH__c
       WHERE Establecimiento_PPH__r.Plan_de_siembra__c = :planId
     ]) {
+      if (lineasConDebito.contains(linea.Id)) {
+        continue;
+      }
       Hectareas_Tecnologicas__c ht = new Hectareas_Tecnologicas__c();
 
       ht.Biotecnologia__c = linea.Variedad__r.Biotecnologia__c;
@@ -777,6 +798,9 @@ public without sharing class AdhesionPPH extends ApexErrorHandler {
     );
 
     for (Id variedadId : disponiblesPorVariedad.keySet()) {
+      if (variedadesConSaldo.contains(variedadId)) {
+        continue;
+      }
       Hectareas_Tecnologicas__c ht = new Hectareas_Tecnologicas__c();
 
       ht.Biotecnologia__c = biotecnologiaPorVariedad.get(variedadId);
