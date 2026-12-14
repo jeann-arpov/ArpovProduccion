@@ -29,6 +29,14 @@
                 <field>Proceso__c</field>
             </layoutItems>
             <layoutItems>
+                <behavior>Edit</behavior>
+                <field>Evento__c</field>
+            </layoutItems>
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Plantilla_Link__c</field>
+            </layoutItems>
+            <layoutItems>
                 <behavior>Readonly</behavior>
                 <field>Correo__c</field>
             </layoutItems>
@@ -52,6 +60,14 @@
             <layoutItems>
                 <behavior>Edit</behavior>
                 <field>Para__c</field>
+            </layoutItems>
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Cuerpo_HTML__c</field>
+            </layoutItems>
+            <layoutItems>
+                <behavior>Edit</behavior>
+                <field>Contacto__c</field>
             </layoutItems>
         </layoutColumns>
         <style>OneColumn</style>
@@ -123,6 +139,18 @@
         <layoutColumns/>
         <style>CustomLinks</style>
     </layoutSections>
+    <relatedLists>
+        <fields>NAME</fields>
+        <fields>Correo__c</fields>
+        <fields>Resultado__c</fields>
+        <fields>Abierto__c</fields>
+        <fields>Fecha_Envio__c</fields>
+        <fields>Fecha_Primera_Apertura__c</fields>
+        <fields>Fecha_Ultima_Apertura__c</fields>
+        <relatedList>Destinatario_Envio_Correo__c.Envio_Correo__c</relatedList>
+        <sortField>Correo__c</sortField>
+        <sortOrder>Asc</sortOrder>
+    </relatedLists>
     <miniLayout>
         <fields>Asunto__c</fields>
         <fields>Estado__c</fields>

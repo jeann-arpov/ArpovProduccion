@@ -15,6 +15,10 @@
                     <name>hideChatterActions</name>
                     <value>false</value>
                 </componentInstanceProperties>
+                <componentInstanceProperties>
+                    <name>hideSlackAction</name>
+                    <value>false</value>
+                </componentInstanceProperties>
                 <componentName>force:highlightsPanel</componentName>
                 <identifier>force_highlightsPanel</identifier>
             </componentInstance>
@@ -146,6 +150,46 @@
                 <identifier>RecordParaField</identifier>
             </fieldInstance>
         </itemInstances>
+        <itemInstances>
+            <fieldInstance>
+                <fieldInstanceProperties>
+                    <name>uiBehavior</name>
+                    <value>readonly</value>
+                </fieldInstanceProperties>
+                <fieldItem>Record.Cuerpo_HTML__c</fieldItem>
+                <identifier>RecordCuerpoHtmlField</identifier>
+                <visibilityRule>
+                    <booleanFilter>1 AND 2</booleanFilter>
+                    <criteria>
+                        <leftValue>{!Record.Proceso__c}</leftValue>
+                        <operator>NE</operator>
+                        <rightValue>Factura próxima a vencer</rightValue>
+                    </criteria>
+                    <criteria>
+                        <leftValue>{!Record.Proceso__c}</leftValue>
+                        <operator>NE</operator>
+                        <rightValue>MBT inicial de campaña</rightValue>
+                    </criteria>
+                </visibilityRule>
+            </fieldInstance>
+        </itemInstances>
+        <itemInstances>
+            <fieldInstance>
+                <fieldInstanceProperties>
+                    <name>uiBehavior</name>
+                    <value>none</value>
+                </fieldInstanceProperties>
+                <fieldItem>Record.Contacto__c</fieldItem>
+                <identifier>RecordContacto_cField</identifier>
+                <visibilityRule>
+                    <criteria>
+                        <leftValue>{!Record.Proceso__c}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>PPH</rightValue>
+                    </criteria>
+                </visibilityRule>
+            </fieldInstance>
+        </itemInstances>
         <name>Facet-mensaje</name>
         <type>Facet</type>
     </flexiPageRegions>
@@ -190,8 +234,67 @@
                     <name>uiBehavior</name>
                     <value>none</value>
                 </fieldInstanceProperties>
+                <fieldItem>Record.Evento__c</fieldItem>
+                <identifier>RecordEvento_cField</identifier>
+                <visibilityRule>
+                    <booleanFilter>1 OR 2</booleanFilter>
+                    <criteria>
+                        <leftValue>{!Record.Proceso__c}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>PPH</rightValue>
+                    </criteria>
+                    <criteria>
+                        <leftValue>{!Record.Proceso__c}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>Factura próxima a vencer</rightValue>
+                    </criteria>
+                </visibilityRule>
+            </fieldInstance>
+        </itemInstances>
+        <itemInstances>
+            <fieldInstance>
+                <fieldInstanceProperties>
+                    <name>uiBehavior</name>
+                    <value>none</value>
+                </fieldInstanceProperties>
+                <fieldItem>Record.Plantilla_Link__c</fieldItem>
+                <identifier>RecordPlantillaLink_cField</identifier>
+                <visibilityRule>
+                    <booleanFilter>1 OR 2</booleanFilter>
+                    <criteria>
+                        <leftValue>{!Record.Proceso__c}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>PPH</rightValue>
+                    </criteria>
+                    <criteria>
+                        <leftValue>{!Record.Proceso__c}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>Factura próxima a vencer</rightValue>
+                    </criteria>
+                </visibilityRule>
+            </fieldInstance>
+        </itemInstances>
+        <itemInstances>
+            <fieldInstance>
+                <fieldInstanceProperties>
+                    <name>uiBehavior</name>
+                    <value>none</value>
+                </fieldInstanceProperties>
                 <fieldItem>Record.Productor__c</fieldItem>
                 <identifier>RecordProductorField</identifier>
+                <visibilityRule>
+                    <booleanFilter>1 OR 2</booleanFilter>
+                    <criteria>
+                        <leftValue>{!Record.Proceso__c}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>MBT inicial de campaña</rightValue>
+                    </criteria>
+                    <criteria>
+                        <leftValue>{!Record.Proceso__c}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>Factura próxima a vencer</rightValue>
+                    </criteria>
+                </visibilityRule>
             </fieldInstance>
         </itemInstances>
         <itemInstances>
@@ -202,6 +305,19 @@
                 </fieldInstanceProperties>
                 <fieldItem>Record.CUIT__c</fieldItem>
                 <identifier>RecordCuitField</identifier>
+                <visibilityRule>
+                    <booleanFilter>1 OR 2</booleanFilter>
+                    <criteria>
+                        <leftValue>{!Record.Proceso__c}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>MBT inicial de campaña</rightValue>
+                    </criteria>
+                    <criteria>
+                        <leftValue>{!Record.Proceso__c}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>Factura próxima a vencer</rightValue>
+                    </criteria>
+                </visibilityRule>
             </fieldInstance>
         </itemInstances>
         <name>Facet-origen-izq</name>
@@ -218,9 +334,9 @@
                 <identifier>RecordCampaniaField</identifier>
                 <visibilityRule>
                     <criteria>
-                        <leftValue>{!Record.Objeto__c}</leftValue>
+                        <leftValue>{!Record.Proceso__c}</leftValue>
                         <operator>EQUAL</operator>
-                        <rightValue>Movimiento_BolsaTech__c</rightValue>
+                        <rightValue>MBT inicial de campaña</rightValue>
                     </criteria>
                 </visibilityRule>
             </fieldInstance>
@@ -235,9 +351,9 @@
                 <identifier>RecordCultivoField</identifier>
                 <visibilityRule>
                     <criteria>
-                        <leftValue>{!Record.Objeto__c}</leftValue>
+                        <leftValue>{!Record.Proceso__c}</leftValue>
                         <operator>EQUAL</operator>
-                        <rightValue>Movimiento_BolsaTech__c</rightValue>
+                        <rightValue>MBT inicial de campaña</rightValue>
                     </criteria>
                 </visibilityRule>
             </fieldInstance>
@@ -250,6 +366,13 @@
                 </fieldInstanceProperties>
                 <fieldItem>Record.Tecnologia__c</fieldItem>
                 <identifier>RecordTecnologiaField</identifier>
+                <visibilityRule>
+                    <criteria>
+                        <leftValue>{!Record.Proceso__c}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>MBT inicial de campaña</rightValue>
+                    </criteria>
+                </visibilityRule>
             </fieldInstance>
         </itemInstances>
         <name>Facet-origen-der</name>
@@ -366,6 +489,25 @@
                 </componentInstanceProperties>
                 <componentName>flexipage:fieldSection</componentName>
                 <identifier>flexipage_fieldSection_mensaje</identifier>
+            </componentInstance>
+        </itemInstances>
+        <itemInstances>
+            <componentInstance>
+                <componentName>envioCorreoVista</componentName>
+                <identifier>envioCorreoVista</identifier>
+                <visibilityRule>
+                    <booleanFilter>1 OR 2</booleanFilter>
+                    <criteria>
+                        <leftValue>{!Record.Proceso__c}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>Factura próxima a vencer</rightValue>
+                    </criteria>
+                    <criteria>
+                        <leftValue>{!Record.Proceso__c}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>MBT inicial de campaña</rightValue>
+                    </criteria>
+                </visibilityRule>
             </componentInstance>
         </itemInstances>
         <itemInstances>
@@ -488,6 +630,32 @@
         <type>Region</type>
     </flexiPageRegions>
     <flexiPageRegions>
+        <itemInstances>
+            <componentInstance>
+                <componentInstanceProperties>
+                    <name>parentFieldApiName</name>
+                    <value>Envio_Correo__c.Id</value>
+                </componentInstanceProperties>
+                <componentInstanceProperties>
+                    <name>relatedListApiName</name>
+                    <value>Destinatarios__r</value>
+                </componentInstanceProperties>
+                <componentInstanceProperties>
+                    <name>relatedListComponentOverride</name>
+                    <value>NONE</value>
+                </componentInstanceProperties>
+                <componentInstanceProperties>
+                    <name>rowsToDisplay</name>
+                    <value>10</value>
+                </componentInstanceProperties>
+                <componentInstanceProperties>
+                    <name>showActionBar</name>
+                    <value>false</value>
+                </componentInstanceProperties>
+                <componentName>force:relatedListSingleContainer</componentName>
+                <identifier>destinatariosDelEnvio</identifier>
+            </componentInstance>
+        </itemInstances>
         <itemInstances>
             <componentInstance>
                 <componentInstanceProperties>
