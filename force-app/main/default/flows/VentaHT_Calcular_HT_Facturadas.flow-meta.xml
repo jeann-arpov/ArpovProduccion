@@ -18,7 +18,7 @@
             <assignToReference>varComercioActualizar.Id</assignToReference>
             <operator>Assign</operator>
             <value>
-                <elementReference>varVentaHTAnterior.Comercio__r.Id</elementReference>
+                <elementReference>varVentaHTAnterior.Comercio__c</elementReference>
             </value>
         </assignmentItems>
         <connector>
@@ -41,7 +41,7 @@
             <assignToReference>varComercioActualizar.Id</assignToReference>
             <operator>Assign</operator>
             <value>
-                <elementReference>varVentaHTAnterior.Comercio__r.Id</elementReference>
+                <elementReference>varVentaHTAnterior.Comercio__c</elementReference>
             </value>
         </assignmentItems>
         <connector>
@@ -189,7 +189,7 @@
         </connector>
         <sortOptions>
             <doesPutEmptyStringAndNullFirst>false</doesPutEmptyStringAndNullFirst>
-            <sortField>Comercio_CUIT__c</sortField>
+            <sortField>Comercio__c</sortField>
             <sortOrder>Asc</sortOrder>
         </sortOptions>
     </collectionProcessors>
@@ -212,17 +212,10 @@
                     <stringValue>Facturada</stringValue>
                 </rightValue>
             </conditions>
-            <conditions>
-                <leftValueReference>Recorrer_Ventas_HT.Estado__c</leftValueReference>
-                <operator>EqualTo</operator>
-                <rightValue>
-                    <stringValue>Pagada</stringValue>
-                </rightValue>
-            </conditions>
             <connector>
                 <targetReference>Sumar_HT_Facturadas</targetReference>
             </connector>
-            <label>Facturada o Pagada</label>
+            <label>Facturada</label>
         </rules>
         <rules>
             <name>Cancelada_x_NC</name>
@@ -259,17 +252,10 @@
                     <stringValue>Facturada</stringValue>
                 </rightValue>
             </conditions>
-            <conditions>
-                <leftValueReference>Recorrer_Ventas_HT.Estado__c</leftValueReference>
-                <operator>EqualTo</operator>
-                <rightValue>
-                    <stringValue>Pagada</stringValue>
-                </rightValue>
-            </conditions>
             <connector>
                 <targetReference>Sumar_HT_Facturadas1</targetReference>
             </connector>
-            <label>Facturada o Pagada</label>
+            <label>Facturada</label>
         </rules>
         <rules>
             <name>Cancelada_x_NC1</name>
@@ -304,10 +290,10 @@
                 <operator>EqualTo</operator>
             </conditions>
             <conditions>
-                <leftValueReference>varVentaHTAnterior.Comercio_CUIT__c</leftValueReference>
+                <leftValueReference>varVentaHTAnterior.Comercio__c</leftValueReference>
                 <operator>EqualTo</operator>
                 <rightValue>
-                    <elementReference>Recorrer_Ventas_HT.Comercio_CUIT__c</elementReference>
+                    <elementReference>Recorrer_Ventas_HT.Comercio__c</elementReference>
                 </rightValue>
             </conditions>
             <connector>
@@ -316,9 +302,51 @@
             <label>Primero o Matchea</label>
         </rules>
     </decisions>
-    <description>Para todas las cuentas que tienen ventas HT como comercio, calcular HT Facturadas.
-Se calcula HT Facturadas: sumando las facturadas / pagadas y restando las Canceladas por NC.
-Se sacan las Canceladas por NC del cálculo.</description>
+    <decisions>
+        <name>Hay_comercio_para_cerrar</name>
+        <label>Hay comercio para cerrar?</label>
+        <locationX>176</locationX>
+        <locationY>1400</locationY>
+        <defaultConnector>
+            <targetReference>Agregar_ultimo_comercio_a_actualizar</targetReference>
+        </defaultConnector>
+        <defaultConnectorLabel>Si</defaultConnectorLabel>
+        <rules>
+            <name>Sin_ventas_con_comercio</name>
+            <conditionLogic>and</conditionLogic>
+            <conditions>
+                <leftValueReference>varVentaHTAnterior</leftValueReference>
+                <operator>EqualTo</operator>
+            </conditions>
+            <label>No</label>
+        </rules>
+    </decisions>
+    <decisions>
+        <name>Tiene_comercio</name>
+        <label>Tiene comercio?</label>
+        <locationX>880</locationX>
+        <locationY>400</locationY>
+        <defaultConnector>
+            <targetReference>Recorrer_Ventas_HT</targetReference>
+        </defaultConnector>
+        <defaultConnectorLabel>No</defaultConnectorLabel>
+        <rules>
+            <name>Si_tiene_comercio</name>
+            <conditionLogic>and</conditionLogic>
+            <conditions>
+                <leftValueReference>Recorrer_Ventas_HT.Comercio__c</leftValueReference>
+                <operator>IsNull</operator>
+                <rightValue>
+                    <booleanValue>false</booleanValue>
+                </rightValue>
+            </conditions>
+            <connector>
+                <targetReference>Matchea_Comercio1</targetReference>
+            </connector>
+            <label>Si</label>
+        </rules>
+    </decisions>
+    <description>Diariamente recalcula HT Facturadas (#4060) como la suma de Total HT de las ventas en estado Facturada. Pagada y Pedido de Facturacion no entran. Guarda la cuenta con Comercio__c. No suma ni resta sobre el valor anterior.</description>
     <environments>Default</environments>
     <interviewLabel>VentaHT - Calcular HT Facturadas {!$Flow.CurrentDateTime}</interviewLabel>
     <label>VentaHT - Calcular HT Facturadas</label>
@@ -330,10 +358,10 @@ Se sacan las Canceladas por NC del cálculo.</description>
         <collectionReference>Buscar_Venta_HT</collectionReference>
         <iterationOrder>Asc</iterationOrder>
         <nextValueConnector>
-            <targetReference>Matchea_Comercio1</targetReference>
+            <targetReference>Tiene_comercio</targetReference>
         </nextValueConnector>
         <noMoreValuesConnector>
-            <targetReference>Agregar_ultimo_comercio_a_actualizar</targetReference>
+            <targetReference>Hay_comercio_para_cerrar</targetReference>
         </noMoreValuesConnector>
     </loops>
     <processMetadataValues>
@@ -389,6 +417,12 @@ Se sacan las Canceladas por NC del cálculo.</description>
         <connector>
             <targetReference>Buscar_Venta_HT</targetReference>
         </connector>
+        <schedule>
+            <frequency>Daily</frequency>
+            <startDate>2026-12-14</startDate>
+            <startTime>16:50:00.000Z</startTime>
+        </schedule>
+        <triggerType>Scheduled</triggerType>
     </start>
     <status>Active</status>
     <variables>
