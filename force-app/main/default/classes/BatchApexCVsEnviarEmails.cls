@@ -347,7 +347,7 @@ global without sharing class BatchApexCVsEnviarEmails implements Database.Batcha
             if (cuerpo == null || cuerpo.size() < 2) {
                 continue;
             }
-            cuerpoLimpioPorComprobante.put(comprobanteId, FacturaVencimientoEnvioService.textoDelCuerpo(cuerpo[1]));
+            cuerpoLimpioPorComprobante.put(comprobanteId, cuerpo[1]);
             String html = cuerpo[1];
             Contact contacto = contactoPorMail[i];
             if (contacto != null && String.isNotBlank(contacto.Email)) {

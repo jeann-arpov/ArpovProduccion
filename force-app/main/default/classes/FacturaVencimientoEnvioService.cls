@@ -137,7 +137,7 @@ public without sharing class FacturaVencimientoEnvioService {
             String cuerpo = String.isNotBlank(mensaje.getHtmlBody())
                 ? mensaje.getHtmlBody()
                 : mensaje.getPlainTextBody();
-            aviso.cuerpoHtml = textoDelCuerpo(cuerpoSinMarcas(cuerpo));
+            aviso.cuerpoHtml = acotar(cuerpoSinMarcas(cuerpo), 131072);
         } catch (Exception error) {
             System.debug(LoggingLevel.INFO, 'render plantilla vencimiento: ' + error.getMessage());
         }
@@ -172,7 +172,7 @@ public without sharing class FacturaVencimientoEnvioService {
             Asunto__c = acotar(String.isBlank(aviso.asunto) ? ASUNTO : aviso.asunto, 255),
             Plantilla__c = acotar(String.isBlank(aviso.plantilla) ? PLANTILLA : aviso.plantilla, 80),
             Id_Plantilla__c = aviso.plantillaId == null ? null : String.valueOf(aviso.plantillaId),
-            Cuerpo_HTML__c = aviso.cuerpoHtml,
+            Cuerpo_HTML__c = acotar(aviso.cuerpoHtml, 131072),
             Estado__c = algunoEnviado ? 'Enviado' : 'Error',
             Mensaje_Error__c = errores.isEmpty() ? null : String.join(errores, '\n'),
             Fecha_Envio__c = System.now()

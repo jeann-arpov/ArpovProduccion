@@ -80,8 +80,21 @@ public class EnviarEmailVencimientoTest {
             FROM Envio_Correo__c
             WHERE Productor__c = :productor.Id
         ];
-        System.assertEquals('Hola', envio.Cuerpo_HTML__c);
+        System.assertEquals('<p>Hola</p>', envio.Cuerpo_HTML__c);
         System.assertEquals(64, envio.Destinatarios__r[0].Token_Apertura__c.length());
+    }
+
+    @isTest
+    static void unVencimientoViejoCalculaLosDias() {
+        String prefijo = ERPvs__Vencimientos__c.SObjectType.getDescribe().getKeyPrefix();
+        EnviarEmailVencimiento.Solicitud solicitud = new EnviarEmailVencimiento.Solicitud();
+        solicitud.scope = (Id)(prefijo + '000000000003');
+        EnviarEmailVencimiento.envioMails(new List<EnviarEmailVencimiento.Solicitud>{ solicitud });
+        System.assertEquals(5, EnviarEmailVencimiento.diasSegunFecha(null));
+        System.assertEquals(5, EnviarEmailVencimiento.diasSegunFecha(Date.today().addDays(3)));
+        System.assertEquals(10, EnviarEmailVencimiento.diasSegunFecha(Date.today().addDays(10)));
+        System.assertEquals(20, EnviarEmailVencimiento.diasSegunFecha(Date.today().addDays(20)));
+        System.assertEquals(0, [SELECT COUNT() FROM Envio_Correo__c]);
     }
 
     @isTest

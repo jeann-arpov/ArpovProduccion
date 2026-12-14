@@ -158,6 +158,19 @@
                 </fieldInstanceProperties>
                 <fieldItem>Record.Cuerpo_HTML__c</fieldItem>
                 <identifier>RecordCuerpoHtmlField</identifier>
+                <visibilityRule>
+                    <booleanFilter>1 AND 2</booleanFilter>
+                    <criteria>
+                        <leftValue>{!Record.Proceso__c}</leftValue>
+                        <operator>NE</operator>
+                        <rightValue>Factura próxima a vencer</rightValue>
+                    </criteria>
+                    <criteria>
+                        <leftValue>{!Record.Proceso__c}</leftValue>
+                        <operator>NE</operator>
+                        <rightValue>MBT inicial de campaña</rightValue>
+                    </criteria>
+                </visibilityRule>
             </fieldInstance>
         </itemInstances>
         <itemInstances>
@@ -476,6 +489,25 @@
                 </componentInstanceProperties>
                 <componentName>flexipage:fieldSection</componentName>
                 <identifier>flexipage_fieldSection_mensaje</identifier>
+            </componentInstance>
+        </itemInstances>
+        <itemInstances>
+            <componentInstance>
+                <componentName>envioCorreoVista</componentName>
+                <identifier>envioCorreoVista</identifier>
+                <visibilityRule>
+                    <booleanFilter>1 OR 2</booleanFilter>
+                    <criteria>
+                        <leftValue>{!Record.Proceso__c}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>Factura próxima a vencer</rightValue>
+                    </criteria>
+                    <criteria>
+                        <leftValue>{!Record.Proceso__c}</leftValue>
+                        <operator>EQUAL</operator>
+                        <rightValue>MBT inicial de campaña</rightValue>
+                    </criteria>
+                </visibilityRule>
             </componentInstance>
         </itemInstances>
         <itemInstances>
