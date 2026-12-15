@@ -92,6 +92,30 @@ private class EstadoVarietalTest {
       false,
       EstadoVarietal.acreditaCredito('Cesión HT', 'Cobrada')
     );
+    System.assertEquals(
+      true,
+      EstadoVarietal.ORIGENES_CREDITO_CON_SIGNO.contains('Semilla Original')
+    );
+    System.assertEquals(
+      true,
+      EstadoVarietal.ORIGENES_CREDITO_CON_SIGNO.contains('Semilla Pre Básica')
+    );
+    System.assertEquals(
+      false,
+      EstadoVarietal.ORIGENES_CREDITO_CON_SIGNO.contains('Compra SF')
+    );
+    System.assertEquals(
+      true,
+      EstadoVarietal.acreditaCredito('Semilla Original', 'Aplicada')
+    );
+    System.assertEquals(
+      true,
+      EstadoVarietal.acreditaCredito('Semilla Original', 'Cancelada por NC')
+    );
+    System.assertEquals(
+      true,
+      EstadoVarietal.acreditaCompra('Semilla Original', 'Cancelada por NC')
+    );
   }
 
   /**

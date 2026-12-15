@@ -26,9 +26,15 @@ public inherited sharing class EstadoVarietal {
     ORIGEN_SEMILLA_PRE_BASICA
   };
 
-  // Regla Compra SF: todas las etapas menos Pendiente, con signo (resta NC).
+  // Regla Compra SF: todas las etapas menos Pendiente (positivas en crédito; negativas en débito SE-413).
   public static final Set<String> ORIGENES_SIN_PENDIENTE = new Set<String>{
     ORIGEN_COMPRA_SF,
+    ORIGEN_SEMILLA_ORIGINAL,
+    ORIGEN_SEMILLA_PRE_BASICA
+  };
+
+  // SE-428: Semilla Original y Pre Básica restan la NC en el crédito (suma con signo).
+  public static final Set<String> ORIGENES_CREDITO_CON_SIGNO = new Set<String>{
     ORIGEN_SEMILLA_ORIGINAL,
     ORIGEN_SEMILLA_PRE_BASICA
   };
@@ -106,6 +112,8 @@ public inherited sharing class EstadoVarietal {
   }
 
   // SE-428: regla de crédito varietal centralizada (sync, batch y trigger).
+  // La NC es la tonelada 'Aplicada' (con Signo -1): resta con signo.
+  // Para Semilla Original / Pre Básica la original 'Cancelada por NC' suma.
   public static Boolean acreditaCredito(String origen, String etapa) {
     if (origen == ORIGEN_COMPRA_HT) {
       return etapa != null && ETAPAS_CREDITO_COMPRA.contains(etapa);

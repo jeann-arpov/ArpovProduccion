@@ -41,6 +41,7 @@ public without sharing class CuentaGranariaVarietalCreditoService {
   // SE-428: reglas centralizadas en EstadoVarietal.
   private static final Set<String> ORIGENES_CREDITO = EstadoVarietal.ORIGENES_CREDITO;
   private static final Set<String> ORIGENES_SIN_PENDIENTE = EstadoVarietal.ORIGENES_SIN_PENDIENTE;
+  private static final Set<String> ORIGENES_CREDITO_CON_SIGNO = EstadoVarietal.ORIGENES_CREDITO_CON_SIGNO;
 
   // SE-392 CP-01: el crédito cuenta compras en Cobrada (y equivalentes).
   // Cancelada por NC y NC Aplicada no entran, ni aunque sus toneladas sigan en la CG.
@@ -579,6 +580,9 @@ public without sharing class CuentaGranariaVarietalCreditoService {
   public static void acreditarToneladasCredito(List<Tonelada__c> toneladas) {
     Set<Id> cultivoIds = new Set<Id>();
     for (Tonelada__c tn : toneladas) {
+      if (tn.Cuenta_Granaria__c != null && tn.Campania__c != null) {
+        continue;
+      }
       if (
         EstadoVarietal.acreditaCredito(tn.Origen__c, tn.Etapa__c) &&
         tn.Cultivo__c != null
@@ -602,6 +606,9 @@ public without sharing class CuentaGranariaVarietalCreditoService {
 
     List<Tonelada__c> aActualizar = new List<Tonelada__c>();
     for (Tonelada__c tn : toneladas) {
+      if (tn.Cuenta_Granaria__c != null && tn.Campania__c != null) {
+        continue;
+      }
       if (!EstadoVarietal.acreditaCredito(tn.Origen__c, tn.Etapa__c)) {
         continue;
       }
@@ -789,7 +796,11 @@ public without sharing class CuentaGranariaVarietalCreditoService {
         AND Cultivo__c = :cultivoId
         AND Campania__c = :campanaId
         AND Variedad__c != NULL
-        AND ((Origen__c IN :ORIGENES_SIN_PENDIENTE
+        AND ((Origen__c = :ORIGEN_COMPRA_SF
+        AND Etapa__c != 'Pendiente'
+        AND Cantidad_con_Signo__c > 0
+        AND Fecha_Inicio__c <= TODAY)
+        OR (Origen__c IN :ORIGENES_CREDITO_CON_SIGNO
         AND Etapa__c != 'Pendiente'
         AND Fecha_Inicio__c <= TODAY)
         OR (Origen__c = :ORIGEN_COMPRA_HT

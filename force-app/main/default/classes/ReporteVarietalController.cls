@@ -186,7 +186,10 @@ public with sharing class ReporteVarietalController {
         ? 0
         : (Decimal) ar.get('toneladas');
       String origen = (String) ar.get('origen');
-      if (toneladas >= 0) {
+      Boolean esCreditoConSigno = EstadoVarietal.ORIGENES_CREDITO_CON_SIGNO.contains(
+        origen
+      );
+      if (toneladas >= 0 || esCreditoConSigno) {
         fila.credito += toneladas;
       } else {
         fila.debito += toneladas;

@@ -782,8 +782,10 @@ private class CuentaGranariaVarietalCreditoServiceTest {
   }
 
   /**
-   * SE-428: Semilla Original y Semilla Pre Básica acreditan con la regla de
-   * Compra SF (todas las etapas menos Pendiente) y la NC resta.
+   * SE-428: Semilla Original y Semilla Pre Básica acreditan con signo (todas las
+   * etapas menos Pendiente). La NC es la tonelada 'Aplicada' (Signo -1, como la
+   * crea Venta_CRM_Crear_HT) y resta en el crédito de la variedad.
+   * La original 'Cancelada por NC' suma (regla: todas las etapas menos Pendiente).
    */
   @isTest
   static void testCreditoSemillaOriginalYPreBasica() {
@@ -857,7 +859,7 @@ private class CuentaGranariaVarietalCreditoServiceTest {
         Origen__c = 'Semilla Original',
         Cantidad__c = 4,
         Signo__c = -1,
-        Etapa__c = 'Cancelada por NC',
+        Etapa__c = 'Aplicada',
         Fecha_Inicio__c = Date.today().addDays(-5),
         Fecha_Fin__c = Date.today().addDays(300)
       ),
@@ -871,6 +873,19 @@ private class CuentaGranariaVarietalCreditoServiceTest {
         Cantidad__c = 100,
         Signo__c = 1,
         Etapa__c = 'Pendiente',
+        Fecha_Inicio__c = Date.today().addDays(-5),
+        Fecha_Fin__c = Date.today().addDays(300)
+      ),
+      new Tonelada__c(
+        Productor__c = productor.Id,
+        Cultivo__c = cultivo.Id,
+        Campania__c = campana.Id,
+        Variedad__c = variedad.Id,
+        Biotecnologia__c = 'Convencional',
+        Origen__c = 'Semilla Original',
+        Cantidad__c = 50,
+        Signo__c = 1,
+        Etapa__c = 'Cancelada por NC',
         Fecha_Inicio__c = Date.today().addDays(-5),
         Fecha_Fin__c = Date.today().addDays(300)
       )
@@ -891,11 +906,15 @@ private class CuentaGranariaVarietalCreditoServiceTest {
       LIMIT 1
     ];
     System.assertEquals(
-      12,
+      62,
       detalle.Credito_Variedad__c,
-      'Semilla Original (10) + Pre Básica (6) - NC (4); Pendiente no suma'
+      'Crédito = SO (10) + SPB (6) + original Cancelada por NC (50) - NC Aplicada (4); Pendiente no suma'
     );
-    System.assertEquals(12, detalle.Saldo_Variedad__c);
+    System.assertEquals(
+      62,
+      detalle.Saldo_Variedad__c,
+      'Saldo = crédito neto (62)'
+    );
 
     Cuenta_Granaria__c cg = [
       SELECT Saldo_Cuenta__c
@@ -904,7 +923,7 @@ private class CuentaGranariaVarietalCreditoServiceTest {
       LIMIT 1
     ];
     System.assertEquals(
-      12,
+      62,
       cg.Saldo_Cuenta__c,
       'Saldo_Cuenta debe ser la suma de las variedades'
     );

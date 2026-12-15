@@ -332,9 +332,9 @@ private class ReporteVarietalControllerTest {
       'Saldo negativo sin entregas regulariza'
     );
     System.assertEquals(
-      'Debe regularizar',
+      'En regla',
       filas.get('Pequena RV').estado,
-      'Saldo menor a 0 regulariza (umbral 0)'
+      'Saldo -3 con umbral de apertura -4 no regulariza'
     );
     System.assertEquals(
       'Araucaria RV',

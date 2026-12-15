@@ -602,7 +602,8 @@ public with sharing class CuentaGranariaToneladasController {
     List<OrigenAcum> creditos = ordenarOrigenes(
       acumular(
         Database.query(
-          base + ' AND Cantidad_con_Signo__c >= 0 GROUP BY Origen__c'
+          base +
+          ' AND (Cantidad_con_Signo__c >= 0 OR Origen__c IN :ORIGENES_CREDITO_CON_SIGNO) GROUP BY Origen__c'
         ),
         TIPO_CREDITO
       )
@@ -610,7 +611,8 @@ public with sharing class CuentaGranariaToneladasController {
     List<OrigenAcum> debitos = ordenarOrigenes(
       acumular(
         Database.query(
-          base + ' AND Cantidad_con_Signo__c < 0 GROUP BY Origen__c'
+          base +
+          ' AND Cantidad_con_Signo__c < 0 AND Origen__c NOT IN :ORIGENES_CREDITO_CON_SIGNO GROUP BY Origen__c'
         ),
         TIPO_DEBITO
       )
@@ -663,6 +665,7 @@ public with sharing class CuentaGranariaToneladasController {
 
   private static final String TIPO_CREDITO = 'credito';
   private static final String TIPO_DEBITO = 'debito';
+  private static final Set<String> ORIGENES_CREDITO_CON_SIGNO = EstadoVarietal.ORIGENES_CREDITO_CON_SIGNO;
 
   private static Map<String, OrigenAcum> acumular(
     List<AggregateResult> filas,
@@ -1145,9 +1148,12 @@ public with sharing class CuentaGranariaToneladasController {
     Id variedadId
   ) {
     if (tipo == TIPO_CREDITO) {
-      filtros.add('Cantidad_con_Signo__c >= 0');
+      filtros.add(
+        '(Cantidad_con_Signo__c >= 0 OR Origen__c IN :ORIGENES_CREDITO_CON_SIGNO)'
+      );
     } else if (tipo == TIPO_DEBITO) {
       filtros.add('Cantidad_con_Signo__c < 0');
+      filtros.add('Origen__c NOT IN :ORIGENES_CREDITO_CON_SIGNO');
     }
     if (variedadId != null) {
       filtros.add('Variedad__c = :variedadId');
