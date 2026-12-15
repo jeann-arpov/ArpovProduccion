@@ -13,6 +13,17 @@ global without sharing class BatchApexCVsEnviarEmails implements Database.Batcha
     };
 
     private static transient List<OrgWideEmailAddress> orgWideEmails = [SELECT Id,Address FROM OrgWideEmailAddress WHERE Address in: templateToEmail.values()];
+
+    @TestVisible
+    static List<Boolean> resultadosDePrueba;
+    @TestVisible
+    static Boolean limpiarCuerpoEnPrueba = false;
+    @TestVisible
+    static Map<Id, List<String>> htmlDePrueba;
+    @TestVisible
+    static Map<Id, String> cuerpoLimpioPorComprobante;
+    @TestVisible
+    static Map<String, String> tokenPorDestino;
     
     global BatchApexCVsEnviarEmails(Date fecha){
         this.fecha = fecha;
@@ -144,6 +155,10 @@ global without sharing class BatchApexCVsEnviarEmails implements Database.Batcha
     }
 
     public static void envioMails(List<ERPvs__Comprobante_Venta__c> scope, Boolean saveFecha, String templateOverride) {
+        envioMails(scope, saveFecha, templateOverride, null);
+    }
+
+    public static void envioMails(List<ERPvs__Comprobante_Venta__c> scope, Boolean saveFecha, String templateOverride, Map<Id, Integer> diasPorComprobante) {
         Map<Id, List<Contact>> cvToContacts = cvsToEmailContacts(scope);
 
         List<MailConfig> mailConfigs = new List<MailConfig>();
@@ -156,7 +171,7 @@ global without sharing class BatchApexCVsEnviarEmails implements Database.Batcha
             }
         }
 
-        sendEmails(mailConfigs, saveFecha);
+        sendEmails(mailConfigs, saveFecha, diasPorComprobante);
     }
     
     global void finish(Database.BatchableContext BC){
@@ -164,26 +179,49 @@ global without sharing class BatchApexCVsEnviarEmails implements Database.Batcha
     }
 
     static void sendEmails(List<MailConfig> mailConfigs, Boolean saveFecha) {
+        sendEmails(mailConfigs, saveFecha, null);
+    }
+
+    static void sendEmails(List<MailConfig> mailConfigs, Boolean saveFecha, Map<Id, Integer> diasPorComprobante) {
         if (mailConfigs.isEmpty()) return;
 
         Map<String, EmailTemplate> templates = getTemplates(mailConfigs);
         Map<Id, List<Attachment>> attachmentsMap = getAttachments(mailConfigs);
         List<Messaging.SingleEmailMessage> mails = new List<Messaging.SingleEmailMessage>();
+        List<Integer> indiceConfigPorMail = new List<Integer>();
+        List<Contact> contactoPorMail = new List<Contact>();
 
-        for (MailConfig conf: mailConfigs) {
+        for (Integer indiceConfig = 0; indiceConfig < mailConfigs.size(); indiceConfig++) {
+            MailConfig conf = mailConfigs[indiceConfig];
             OrgWideEmailAddress orgWideEmail = getEmailForTemplate(conf.template);
             EmailTemplate emailTemplate = templates.get(conf.template);
             List<Attachment> attachments = attachmentsMap.get(conf.cv.Id);
 
-            //Creamos el mail y le agregamos los attachments
             for(Contact c : conf.contacts){
                 Messaging.SingleEmailMessage mail = makeEmail(orgWideEmail, emailTemplate, attachments, c.Id, conf.cv.Id);
                 mails.add(mail);
+                indiceConfigPorMail.add(indiceConfig);
+                contactoPorMail.add(c);
             }
         }
 
 
-        if(! Test.IsRunningTest() ){    
+        if (Test.isRunningTest() && resultadosDePrueba == null) {
+            return;
+        }
+        if (!Test.isRunningTest() || limpiarCuerpoEnPrueba) {
+            aplicarCuerpoLimpio(mails, indiceConfigPorMail, mailConfigs, contactoPorMail);
+        }
+
+        List<Boolean> enviados = new List<Boolean>();
+        List<String> erroresEnvio = new List<String>();
+        if (Test.isRunningTest()) {
+            for (Integer i = 0; i < mails.size(); i++) {
+                Boolean ok = i < resultadosDePrueba.size() && resultadosDePrueba[i] == true;
+                enviados.add(ok);
+                erroresEnvio.add(ok ? null : 'rechazado en prueba');
+            }
+        } else {
             try {
                 Map<Id, Boolean> hadError = new Map<Id, Boolean>();
                 Messaging.SendEmailResult[] mailResult = Messaging.sendEmail(mails, false);
@@ -193,8 +231,14 @@ global without sharing class BatchApexCVsEnviarEmails implements Database.Batcha
                     Messaging.SingleEmailMessage mail = mails[i];
 
                     if (res.isSuccess() == false) {
-                        System.debug(LoggingLevel.INFO, 'ser: ' + res.getErrors()[0].getMessage());
+                        String mensaje = res.getErrors().isEmpty() ? 'El envío fue rechazado.' : res.getErrors()[0].getMessage();
+                        System.debug(LoggingLevel.INFO, 'ser: ' + mensaje);
                         hadError.put(mail.getWhatId(), true);
+                        enviados.add(false);
+                        erroresEnvio.add(mensaje);
+                    } else {
+                        enviados.add(true);
+                        erroresEnvio.add(null);
                     }
                 }
 
@@ -214,9 +258,148 @@ global without sharing class BatchApexCVsEnviarEmails implements Database.Batcha
                 
                 update cvToUpdate;
             } catch(System.EmailException emlEx) {
-                System.debug(LoggingLevel.INFO, 'emlEx: ' + emlEx.getMessage()); 
+                System.debug(LoggingLevel.INFO, 'emlEx: ' + emlEx.getMessage());
+                enviados.clear();
+                erroresEnvio.clear();
+                for (Integer i = 0; i < mails.size(); i++) {
+                    enviados.add(false);
+                    erroresEnvio.add(emlEx.getMessage());
+                }
             }
         }
+        if (diasPorComprobante != null) {
+            try {
+                registrarVencimientos(mailConfigs, indiceConfigPorMail, contactoPorMail, enviados, erroresEnvio, diasPorComprobante, templates);
+            } catch (Exception errorRegistro) {
+                System.debug(LoggingLevel.ERROR, 'registro vencimiento: ' + errorRegistro.getMessage());
+            }
+        }
+    }
+
+    private static void registrarVencimientos(
+        List<MailConfig> mailConfigs,
+        List<Integer> indiceConfigPorMail,
+        List<Contact> contactoPorMail,
+        List<Boolean> enviados,
+        List<String> erroresEnvio,
+        Map<Id, Integer> diasPorComprobante,
+        Map<String, EmailTemplate> templates
+    ) {
+        Map<Id, FacturaVencimientoEnvioService.Aviso> avisoPorComprobante = new Map<Id, FacturaVencimientoEnvioService.Aviso>();
+        for (Integer i = 0; i < indiceConfigPorMail.size(); i++) {
+            MailConfig conf = mailConfigs[indiceConfigPorMail[i]];
+            if (conf.template != FacturaVencimientoEnvioService.PLANTILLA) {
+                continue;
+            }
+            Contact contacto = contactoPorMail[i];
+            if (contacto == null || String.isBlank(contacto.Email)) {
+                continue;
+            }
+            FacturaVencimientoEnvioService.Aviso aviso = avisoPorComprobante.get(conf.cv.Id);
+            if (aviso == null) {
+                EmailTemplate plantilla = templates.get(conf.template);
+                OrgWideEmailAddress remitente = getEmailForTemplate(conf.template);
+                aviso = new FacturaVencimientoEnvioService.Aviso();
+                aviso.comprobanteId = conf.cv.Id;
+                aviso.comprobanteNombre = conf.cv.Name;
+                aviso.productorId = conf.cv.ERPvs__Cliente__c;
+                aviso.dias = diasPorComprobante.get(conf.cv.Id);
+                aviso.plantilla = FacturaVencimientoEnvioService.PLANTILLA;
+                aviso.plantillaId = plantilla == null ? null : plantilla.Id;
+                aviso.asunto = plantilla == null ? null : plantilla.Subject;
+                aviso.remitente = remitente == null ? FacturaVencimientoEnvioService.REMITENTE : remitente.Address;
+                aviso.contactoParaCuerpo = contacto.Id;
+                if (cuerpoLimpioPorComprobante != null && String.isNotBlank(cuerpoLimpioPorComprobante.get(conf.cv.Id))) {
+                    aviso.cuerpoHtml = cuerpoLimpioPorComprobante.get(conf.cv.Id);
+                }
+                aviso.destinos = new List<FacturaVencimientoEnvioService.Destino>();
+                avisoPorComprobante.put(conf.cv.Id, aviso);
+            }
+            FacturaVencimientoEnvioService.Destino destino = new FacturaVencimientoEnvioService.Destino();
+            destino.correo = contacto.Email;
+            destino.token = tokenPorDestino == null ? null : tokenPorDestino.get(String.valueOf(conf.cv.Id) + '|' + contacto.Email);
+            destino.enviado = i < enviados.size() && enviados[i] == true;
+            destino.mensajeError = i < erroresEnvio.size() ? erroresEnvio[i] : null;
+            aviso.destinos.add(destino);
+        }
+        FacturaVencimientoEnvioService.registrar(avisoPorComprobante.values());
+    }
+
+    private static void aplicarCuerpoLimpio(
+        List<Messaging.SingleEmailMessage> mails,
+        List<Integer> indiceConfigPorMail,
+        List<MailConfig> mailConfigs,
+        List<Contact> contactoPorMail
+    ) {
+        cuerpoLimpioPorComprobante = new Map<Id, String>();
+        tokenPorDestino = new Map<String, String>();
+        Map<Id, List<String>> cache = new Map<Id, List<String>>();
+        for (Integer i = 0; i < mails.size(); i++) {
+            MailConfig conf = mailConfigs[indiceConfigPorMail[i]];
+            if (conf.template != FacturaVencimientoEnvioService.PLANTILLA) {
+                continue;
+            }
+            Id comprobanteId = conf.cv.Id;
+            if (!cache.containsKey(comprobanteId)) {
+                cache.put(comprobanteId, cuerpoDePlantilla(mails[i], comprobanteId));
+            }
+            List<String> cuerpo = cache.get(comprobanteId);
+            if (cuerpo == null || cuerpo.size() < 2) {
+                continue;
+            }
+            cuerpoLimpioPorComprobante.put(comprobanteId, cuerpo[1]);
+            String html = cuerpo[1];
+            Contact contacto = contactoPorMail[i];
+            if (contacto != null && String.isNotBlank(contacto.Email)) {
+                String token = EnvioCorreoAperturaService.nuevoToken();
+                html = EnvioCorreoAperturaService.agregarPixel(html, token);
+                tokenPorDestino.put(String.valueOf(comprobanteId) + '|' + contacto.Email, token);
+            }
+            mails[i] = correoConCuerpo(mails[i], cuerpo[0], html);
+        }
+    }
+
+    private static List<String> cuerpoDePlantilla(Messaging.SingleEmailMessage mail, Id comprobanteId) {
+        if (Test.isRunningTest()) {
+            List<String> prueba = htmlDePrueba == null ? null : htmlDePrueba.get(comprobanteId);
+            if (prueba == null || prueba.size() < 2) {
+                return null;
+            }
+            return new List<String>{ prueba[0], FacturaVencimientoEnvioService.cuerpoSinMarcas(prueba[1]) };
+        }
+        try {
+            Messaging.SingleEmailMessage render = Messaging.renderStoredEmailTemplate(
+                mail.getTemplateId(),
+                mail.getTargetObjectId(),
+                mail.getWhatId()
+            );
+            String asunto = render == null ? null : render.getSubject();
+            String html = render == null ? null : render.getHtmlBody();
+            if (String.isBlank(asunto)) {
+                asunto = FacturaVencimientoEnvioService.ASUNTO;
+            }
+            return new List<String>{ asunto, FacturaVencimientoEnvioService.cuerpoSinMarcas(html) };
+        } catch (Exception error) {
+            System.debug(LoggingLevel.ERROR, 'cuerpo plantilla vencimiento: ' + error.getMessage());
+            return null;
+        }
+    }
+
+    private static Messaging.SingleEmailMessage correoConCuerpo(Messaging.SingleEmailMessage original, String asunto, String html) {
+        Messaging.SingleEmailMessage mail = new Messaging.SingleEmailMessage();
+        mail.setUseSignature(false);
+        mail.setSaveAsActivity(false);
+        mail.setTargetObjectId(original.getTargetObjectId());
+        mail.setCharset('UTF-8');
+        mail.setSubject(asunto);
+        mail.setHtmlBody(html);
+        if (original.getOrgWideEmailAddressId() != null) {
+            mail.setOrgWideEmailAddressId(original.getOrgWideEmailAddressId());
+        }
+        if (original.getFileAttachments() != null && !original.getFileAttachments().isEmpty()) {
+            mail.setFileAttachments(original.getFileAttachments());
+        }
+        return mail;
     }
 
     public static Messaging.SingleEmailMessage makeEmail(OrgWideEmailAddress orgWideEmail, EmailTemplate emailTemplate, List<Attachment> attachments, Id targetId, Id whatId) {
@@ -258,7 +441,7 @@ global without sharing class BatchApexCVsEnviarEmails implements Database.Batcha
             templates.put(conf.template, null);
         }
 
-        for (EmailTemplate emailTemplate: [Select Subject, Body, Name From EmailTemplate Where Name in: templates.keySet()]) {
+        for (EmailTemplate emailTemplate: [Select Subject, Body, Name, Id From EmailTemplate Where Name in: templates.keySet()]) {
             templates.put(emailTemplate.Name, emailTemplate);
         }
 

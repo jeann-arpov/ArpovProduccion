@@ -388,7 +388,11 @@ public class HomeMulticultivoTest {
         System.assertEquals('enCurso', HomeMulticultivo.resolveVersion(param, new Plan_de_Siembra__c(Estado__c = 'En Preparación'), hoy),
             'Un plan En Preparación se muestra con su estado, igual que en Mis PPH');
         System.assertEquals('enCurso', HomeMulticultivo.resolveVersion(param, new Plan_de_Siembra__c(Estado__c = 'Rectificado'), hoy));
-        System.assertEquals('comprar', HomeMulticultivo.resolveVersion(param, adherido, hoy.addDays(121)));
+        System.assertEquals(
+            'adherido',
+            HomeMulticultivo.resolveVersion(param, adherido, hoy.addDays(121)),
+            'Un plan adherido se sigue mostrando aunque haya cerrado la ventana de adhesión'
+        );
         System.assertEquals(true, HomeMulticultivo.isInPphLifecycle(param, hoy.addDays(60)));
 
         // Fin de rectificación 2 posterior: el adherido se sigue mostrando, pero ya no se puede adherir
@@ -463,5 +467,37 @@ public class HomeMulticultivoTest {
         );
         System.assert(HomeMulticultivo.getCultivosConDeuda(cultivos, productor.Id).contains(cultivo.Id),
             'Una campaña visible sin PPH en negativo dispara la alerta');
+    }
+
+    @isTest
+    static void testPeriodoSegunCultivo() {
+        System.assertEquals('26/27', HomeMulticultivo.formatPeriod('2026', 'SOJA'));
+        System.assertEquals('2026', HomeMulticultivo.formatPeriod('2026', 'TRIGO'));
+        System.assertEquals('2026', HomeMulticultivo.formatPeriod('2026', 'CEBADA'));
+        System.assertEquals('26/27', HomeMulticultivo.formatPeriod('2026'));
+
+        HomeMulticultivo.Tarjeta trigo = new HomeMulticultivo.Tarjeta();
+        trigo.cultivo = new Cultivo__c(Name = 'TRIGO');
+        HomeMulticultivo.applyFase(
+            trigo,
+            new Campana_Agricola__c(
+                Estado__c = 'Activa',
+                Ano__c = '2026',
+                Fecha_de_Inicio__c = Date.today()
+            )
+        );
+        System.assertEquals('Campaña 2026', trigo.faseLabel);
+
+        HomeMulticultivo.Tarjeta soja = new HomeMulticultivo.Tarjeta();
+        soja.cultivo = new Cultivo__c(Name = 'SOJA');
+        HomeMulticultivo.applyFase(
+            soja,
+            new Campana_Agricola__c(
+                Estado__c = 'Activa',
+                Ano__c = '2026',
+                Fecha_de_Inicio__c = Date.today()
+            )
+        );
+        System.assertEquals('Campaña 26/27', soja.faseLabel);
     }
 }

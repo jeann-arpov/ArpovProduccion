@@ -1,0 +1,8 @@
+<template>
+    <template if:true={mostrar}>
+        <div class="hoja" lwc:dom="manual"></div>
+    </template>
+    <template if:true={vacio}>
+        <p class="vacio">Este envío no tiene el correo guardado.</p>
+    </template>
+</template>

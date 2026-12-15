@@ -18,7 +18,7 @@
             <assignToReference>varComercioActualizar.Id</assignToReference>
             <operator>Assign</operator>
             <value>
-                <elementReference>varLineaVentaHTAnterior.Venta_HT__r.Comercio__r.Id</elementReference>
+                <elementReference>varLineaVentaHTAnterior.Comercio_ID__c</elementReference>
             </value>
         </assignmentItems>
         <connector>
@@ -41,7 +41,7 @@
             <assignToReference>varComercioActualizar.Id</assignToReference>
             <operator>Assign</operator>
             <value>
-                <elementReference>varLineaVentaHTAnterior.Venta_HT__r.Comercio__r.Id</elementReference>
+                <elementReference>varLineaVentaHTAnterior.Comercio_ID__c</elementReference>
             </value>
         </assignmentItems>
         <connector>
@@ -189,7 +189,7 @@
         </connector>
         <sortOptions>
             <doesPutEmptyStringAndNullFirst>false</doesPutEmptyStringAndNullFirst>
-            <sortField>Comercio_Nro_CUIT__c</sortField>
+            <sortField>Comercio_ID__c</sortField>
             <sortOrder>Asc</sortOrder>
         </sortOptions>
     </collectionProcessors>
@@ -205,13 +205,6 @@
         <rules>
             <name>Sumar</name>
             <conditionLogic>or</conditionLogic>
-            <conditions>
-                <leftValueReference>Recorrer_Lineas_de_ventas_HT.Estado__c</leftValueReference>
-                <operator>EqualTo</operator>
-                <rightValue>
-                    <stringValue>Facturable</stringValue>
-                </rightValue>
-            </conditions>
             <conditions>
                 <leftValueReference>Recorrer_Lineas_de_ventas_HT.Estado__c</leftValueReference>
                 <operator>EqualTo</operator>
@@ -273,13 +266,6 @@
         <rules>
             <name>Sumar1</name>
             <conditionLogic>or</conditionLogic>
-            <conditions>
-                <leftValueReference>Recorrer_Lineas_de_ventas_HT.Estado__c</leftValueReference>
-                <operator>EqualTo</operator>
-                <rightValue>
-                    <stringValue>Facturable</stringValue>
-                </rightValue>
-            </conditions>
             <conditions>
                 <leftValueReference>Recorrer_Lineas_de_ventas_HT.Estado__c</leftValueReference>
                 <operator>EqualTo</operator>
@@ -346,10 +332,10 @@
                 <operator>EqualTo</operator>
             </conditions>
             <conditions>
-                <leftValueReference>varLineaVentaHTAnterior.Comercio_Nro_CUIT__c</leftValueReference>
+                <leftValueReference>varLineaVentaHTAnterior.Comercio_ID__c</leftValueReference>
                 <operator>EqualTo</operator>
                 <rightValue>
-                    <elementReference>Recorrer_Lineas_de_ventas_HT.Comercio_Nro_CUIT__c</elementReference>
+                    <elementReference>Recorrer_Lineas_de_ventas_HT.Comercio_ID__c</elementReference>
                 </rightValue>
             </conditions>
             <connector>
@@ -358,8 +344,58 @@
             <label>Primero o Matchea</label>
         </rules>
     </decisions>
-    <description>Diariamente, se calcula HT Vendidas: sumando las facturables /  Pedido de facturación / facturada / pagada y restando las canceladas /  Cancelada por NC.
-Se dejan de restar las canceladas y las Canceladas por NC.</description>
+    <decisions>
+        <name>Hay_comercio_para_cerrar</name>
+        <label>Hay comercio para cerrar?</label>
+        <locationX>176</locationX>
+        <locationY>1500</locationY>
+        <defaultConnector>
+            <targetReference>Agregar_ultimo_comercio_a_actualizar</targetReference>
+        </defaultConnector>
+        <defaultConnectorLabel>Si</defaultConnectorLabel>
+        <rules>
+            <name>Sin_lineas_con_comercio</name>
+            <conditionLogic>and</conditionLogic>
+            <conditions>
+                <leftValueReference>varLineaVentaHTAnterior</leftValueReference>
+                <operator>EqualTo</operator>
+            </conditions>
+            <label>No</label>
+        </rules>
+    </decisions>
+    <decisions>
+        <name>Tiene_comercio</name>
+        <label>Tiene comercio?</label>
+        <locationX>880</locationX>
+        <locationY>520</locationY>
+        <defaultConnector>
+            <targetReference>Recorrer_Lineas_de_ventas_HT</targetReference>
+        </defaultConnector>
+        <defaultConnectorLabel>No</defaultConnectorLabel>
+        <rules>
+            <name>Si_tiene_comercio</name>
+            <conditionLogic>and</conditionLogic>
+            <conditions>
+                <leftValueReference>Recorrer_Lineas_de_ventas_HT.Comercio_ID__c</leftValueReference>
+                <operator>IsNull</operator>
+                <rightValue>
+                    <booleanValue>false</booleanValue>
+                </rightValue>
+            </conditions>
+            <conditions>
+                <leftValueReference>Recorrer_Lineas_de_ventas_HT.Comercio_ID__c</leftValueReference>
+                <operator>NotEqualTo</operator>
+                <rightValue>
+                    <stringValue></stringValue>
+                </rightValue>
+            </conditions>
+            <connector>
+                <targetReference>Matchea_Comercio1</targetReference>
+            </connector>
+            <label>Si</label>
+        </rules>
+    </decisions>
+    <description>Diariamente recalcula HT Vendidas (#4060) como la suma de Cantidad de las líneas en Pedido de Facturacion, Facturada y Pagada. Facturable no entra. Agrupa por Comercio_ID__c porque el Get Records no trae Venta_HT__r.Comercio__r.Id. No suma ni resta sobre el valor anterior.</description>
     <environments>Default</environments>
     <interviewLabel>LineaVentaHT - Calcular HT Vendida {!$Flow.CurrentDateTime}</interviewLabel>
     <label>LineaVentaHT - Calcular HT Vendidas</label>
@@ -371,10 +407,10 @@ Se dejan de restar las canceladas y las Canceladas por NC.</description>
         <collectionReference>Buscar_Lineas_Venta_HT</collectionReference>
         <iterationOrder>Asc</iterationOrder>
         <nextValueConnector>
-            <targetReference>Matchea_Comercio1</targetReference>
+            <targetReference>Tiene_comercio</targetReference>
         </nextValueConnector>
         <noMoreValuesConnector>
-            <targetReference>Agregar_ultimo_comercio_a_actualizar</targetReference>
+            <targetReference>Hay_comercio_para_cerrar</targetReference>
         </noMoreValuesConnector>
     </loops>
     <processMetadataValues>
@@ -406,6 +442,13 @@ Se dejan de restar las canceladas y las Canceladas por NC.</description>
             <targetReference>Ordenar_las_lineas_de_venta_HT</targetReference>
         </connector>
         <filterLogic>or</filterLogic>
+        <filters>
+            <field>Estado__c</field>
+            <operator>EqualTo</operator>
+            <value>
+                <stringValue>Pedido de Facturacion</stringValue>
+            </value>
+        </filters>
         <filters>
             <field>Estado__c</field>
             <operator>EqualTo</operator>

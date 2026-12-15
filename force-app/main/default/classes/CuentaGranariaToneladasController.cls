@@ -401,7 +401,8 @@ public with sharing class CuentaGranariaToneladasController {
         AND Biotecnologia__c IN :biotechs
         AND Origen__c = 'Compra HT'
         AND HT_Id__r.Linea_de_Compra_HT__r.Tipo_de_Compra__c = 'Disponible'
-        AND Etapa__c != 'Pendiente'
+        AND HT_Id__r.Linea_de_Compra_HT__r.Estado__c != 'Cancelada por NC'
+        AND Etapa__c NOT IN ('Pendiente', 'Cancelada por NC')
         AND Fecha_Inicio__c <= TODAY
         AND Campania__c != NULL
         AND Campania__r.Estado__c IN ('Completa', 'Activa')
@@ -441,7 +442,11 @@ public with sharing class CuentaGranariaToneladasController {
         AND Cultivo__c = :cultivoId
         AND Biotecnologia__c IN :biotechs
         AND Origen__c = 'Compra HT'
-        AND Etapa__c != 'Pendiente'
+        AND Etapa__c NOT IN ('Pendiente', 'Cancelada por NC')
+        AND (
+          HT_Id__c = null
+          OR HT_Id__r.Linea_de_Compra_HT__r.Estado__c != 'Cancelada por NC'
+        )
         AND Fecha_Inicio__c <= TODAY
         AND Cantidad_con_Signo__c > 0
       ORDER BY Fecha_Fin__c ASC NULLS LAST, CreatedDate ASC
