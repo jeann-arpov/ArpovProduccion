@@ -3,9 +3,11 @@ public with sharing class BatchApexConvertirVentasInformadas implements Database
   @TestVisible
   private static final String MSG_CANTIDAD_BOLSAS_CERO = ConvertirVentasInformadasResumenUtil.MSG_CANTIDAD_BOLSAS_CERO;
 
-  // Incidente 3473: el Flow "Venta CRM - Crear Hectárea Tecnológica" falla con
-  // QueryException tmpVar1 cuando el insert masivo bulkifica Get Records.
-  public static final Integer BATCH_SIZE = 1;
+  // Incidente 3473: el flow "Venta CRM - Crear Hectárea Tecnológica" fallaba con
+  // QueryException tmpVar1 en un insert masivo. Quedó corregido en septiembre 2026
+  // (entra solo en Sembrá Evolución sin HT). Incidente 4497: lote 10 para bajar el
+  // tiempo de Convertir Ventas. No subir de golpe; validar este tamaño antes.
+  public static final Integer BATCH_SIZE = 10;
 
   public List<String> errors = new List<String>();
   public Integer convertedCount = 0;
