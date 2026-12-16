@@ -144,7 +144,7 @@ private class PlanDeSiembraTriggerHandlerTest {
   static void registraFechaDeteccionAlPoblarCriterio() {
     Plan_de_Siembra__c plan = crearPlanEnPreparacion();
 
-    plan.Criterio_Alerta__c = '03 - Deuda o expedientes abiertos';
+    plan.Criterio_Alerta__c = '01 - Area declarada vs entregas';
     update plan;
 
     plan = [
