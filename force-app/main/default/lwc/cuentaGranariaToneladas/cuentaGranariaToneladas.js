@@ -14,7 +14,7 @@ export default class CuentaGranariaToneladas extends NavigationMixin(
 
   origenes = [];
   variedades = [];
-  esTrigo = false;
+  esVarietal = false;
   variedadId = null;
   variedadNombre = null;
   credito = 0;
@@ -89,13 +89,23 @@ export default class CuentaGranariaToneladas extends NavigationMixin(
       estadoClass: this.estadoClass(row.estado),
       puedeVer: !!row.variedadId
     }));
-    this.esTrigo = data.esTrigo === true;
+    this.esVarietal = this.resolverEsVarietal(data);
     this.variedadNombre = data.variedadNombre || null;
     this.credito = data.credito || 0;
     this.debito = data.debito || 0;
     this.saldo = data.saldo || 0;
     this.movimientos = data.movimientos || 0;
     this.cuentaInfo = data.cuenta || {};
+  }
+
+  resolverEsVarietal(data) {
+    if (data?.esVarietal === true || data?.esTrigo === true) {
+      return true;
+    }
+    const nombre = String(data?.cuenta?.cultivo || "")
+      .trim()
+      .toUpperCase();
+    return nombre === "TRIGO" || nombre === "CEBADA";
   }
 
   estadoClass(estado) {
@@ -118,7 +128,7 @@ export default class CuentaGranariaToneladas extends NavigationMixin(
   }
 
   get muestraVariedades() {
-    return this.esTrigo && !this.variedadId && this.esResumen;
+    return this.esVarietal && !this.variedadId && this.esResumen;
   }
 
   get tieneVariedades() {
@@ -152,11 +162,11 @@ export default class CuentaGranariaToneladas extends NavigationMixin(
 
   get mostrarResumen() {
     if (this.error) return true;
-    return !this.isLoading && this.esTrigo;
+    return !this.isLoading && this.esVarietal;
   }
 
   get listo() {
-    return !this.isLoading && !this.error && this.esTrigo;
+    return !this.isLoading && !this.error && this.esVarietal;
   }
 
   get esResumen() {
@@ -183,7 +193,7 @@ export default class CuentaGranariaToneladas extends NavigationMixin(
       partes.push("Compra HT");
     }
     const variedad =
-      this.variedadNombre || (this.esTrigo ? null : cuenta.variedad);
+      this.variedadNombre || (this.esVarietal ? null : cuenta.variedad);
     if (variedad) {
       partes.push(String(variedad).toUpperCase());
     }

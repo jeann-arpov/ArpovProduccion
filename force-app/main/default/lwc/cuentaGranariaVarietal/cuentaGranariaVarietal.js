@@ -228,8 +228,25 @@ export default class CuentaGranariaVarietal extends LightningElement {
     return false;
   }
 
+  get cultivoLabel() {
+    const nombre = String(this.cultivoName || "TRIGO")
+      .trim()
+      .toUpperCase();
+    return nombre || "TRIGO";
+  }
+
   get heroCrop() {
-    return this.campaniaLabel ? `TRIGO · ${this.campaniaLabel}` : "TRIGO";
+    return this.campaniaLabel
+      ? `${this.cultivoLabel} · ${this.campaniaLabel}`
+      : this.cultivoLabel;
+  }
+
+  get textoSinMarcas() {
+    return `No hay marcas con compras o entregas de ${this.cultivoLabel.toLowerCase()} en esta campaña.`;
+  }
+
+  get textoEyebrowVariedades() {
+    return `${this.cultivoLabel} · Campaña ${this.campaniaLabel || ""}`.trim();
   }
 
   get mostrarCifras() {
@@ -1046,7 +1063,7 @@ export default class CuentaGranariaVarietal extends LightningElement {
       }));
       const periodo = (this.campaniaLabel || "campania").replace(/\//g, "-");
       downloadVentasWorkbook(
-        `entregas_trigo_${periodo}.xlsx`,
+        `entregas_${this.cultivoLabel.toLowerCase()}_${periodo}.xlsx`,
         rows,
         ENTREGAS_HEADERS,
         "Entregas Bolsatech"

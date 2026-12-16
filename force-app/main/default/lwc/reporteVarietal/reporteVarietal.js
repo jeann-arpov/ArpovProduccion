@@ -21,7 +21,19 @@ export default class ReporteVarietal extends LightningElement {
   campaniaId = "";
   semillero = "";
   estado = "";
+  cultivo = "TRIGO";
   reporte;
+
+  get cultivoOpciones() {
+    return [
+      { label: "Trigo", value: "TRIGO", selected: this.cultivo === "TRIGO" },
+      { label: "Cebada", value: "CEBADA", selected: this.cultivo === "CEBADA" }
+    ];
+  }
+
+  get cultivoTitulo() {
+    return this.cultivo === "CEBADA" ? "cebada" : "trigo";
+  }
 
   get estados() {
     return ESTADOS;
@@ -42,8 +54,14 @@ export default class ReporteVarietal extends LightningElement {
     const campana = this.campanas.find(
       (item) => item.value === this.campaniaId
     );
+    const nombre =
+      this.cultivo === "CEBADA"
+        ? "Cebada"
+        : this.cultivo === "TRIGO"
+          ? "Trigo"
+          : this.cultivo;
     return campana
-      ? `Desglose por variedad · Trigo ${campana.label}`
+      ? `Desglose por variedad · ${nombre} ${campana.label}`
       : "Desglose por variedad";
   }
 
@@ -134,10 +152,24 @@ export default class ReporteVarietal extends LightningElement {
     await this.cargar();
   }
 
+  async cambiarCultivo(event) {
+    this.cultivo = event.target.value || "TRIGO";
+    this.opcionesListas = false;
+    this.campaniaId = "";
+    this.semillero = "";
+    this.estado = "";
+    this.reporte = undefined;
+    await this.cargarOpciones();
+    await this.cargar();
+  }
+
   async cargarOpciones() {
     this.cargando = true;
     try {
-      const opciones = await getOpciones({ productorId: this.recordId });
+      const opciones = await getOpciones({
+        productorId: this.recordId,
+        cultivo: this.cultivo
+      });
       this.campanas = (opciones.campanas || []).map((item) => ({
         label: item.nombre,
         value: item.id
@@ -168,7 +200,8 @@ export default class ReporteVarietal extends LightningElement {
         productorId: this.recordId,
         campaniaId: this.campaniaId || null,
         semillero: this.semillero || null,
-        estado: this.estado || null
+        estado: this.estado || null,
+        cultivo: this.cultivo
       });
     } catch (error) {
       this.reporte = undefined;
