@@ -20,6 +20,7 @@ export default class CuentaGranariaNew extends LightningElement {
 
   // ====== DATA PRINCIPAL ======
   cultivos;
+  cultivosVarietales = [];
   cultivo;
   cultivoSeleccionadoId; // para marcar seleccionado en step 1
   toneladas;
@@ -94,14 +95,14 @@ export default class CuentaGranariaNew extends LightningElement {
       this.isStep2Active &&
       this.showFilterTech &&
       this.mostrarContenido &&
-      !this.isTrigo
+      !this.isVarietal
     );
   }
 
   get showStep3Panel() {
     return (
       this.isStep3Active &&
-      !this.isTrigo &&
+      !this.isVarietal &&
       this.cultivo &&
       this.biotecnologia &&
       Array.isArray(this.campanas) &&
@@ -123,7 +124,7 @@ export default class CuentaGranariaNew extends LightningElement {
     if (
       this.loading &&
       this.campanaSeleccionada &&
-      !this.isTrigo &&
+      !this.isVarietal &&
       !this.totales
     )
       return true;
@@ -156,7 +157,7 @@ export default class CuentaGranariaNew extends LightningElement {
   get muestraVolverIngreso() {
     return (
       this.campanaIngresada &&
-      this.isTrigo &&
+      this.isVarietal &&
       !this.detalleAbierto &&
       !this.vistaVariedades
     );
@@ -188,21 +189,21 @@ export default class CuentaGranariaNew extends LightningElement {
   }
 
   get pasoCampana() {
-    return this.isTrigo ? 2 : 3;
+    return this.isVarietal ? 2 : 3;
   }
 
   get wizardStepsTotal() {
-    return this.isTrigo ? 2 : 3;
+    return this.isVarietal ? 2 : 3;
   }
 
   get wizardStepLabels() {
-    return this.isTrigo
+    return this.isVarietal
       ? ["Cultivo", "Campaña"]
       : ["Cultivo", "Plataforma", "Campaña"];
   }
 
   get wizardStepLabelList() {
-    if (this.isTrigo) {
+    if (this.isVarietal) {
       return [
         this.cultivoName ? `Cultivo · ${this.cultivoName}` : "Cultivo",
         this.campanaSeleccionadaPeriod
@@ -222,11 +223,11 @@ export default class CuentaGranariaNew extends LightningElement {
   }
 
   get esqueletoTresPasos() {
-    return !this.isTrigo;
+    return !this.isVarietal;
   }
 
   get textoVolverCampanas() {
-    return this.isTrigo ? "← Volver a Cultivo" : "← Volver a Campañas";
+    return this.isVarietal ? "← Volver a Cultivo" : "← Volver a Campañas";
   }
 
   get wizardProgressLabel() {
@@ -323,7 +324,7 @@ export default class CuentaGranariaNew extends LightningElement {
   aplicarSubida() {
     if (this.campanaIngresada) {
       this.cerrarCampanaSinHistorial();
-      if (this.isTrigo) {
+      if (this.isVarietal) {
         this.step = 1;
         this.biotecnologia = null;
         this.campanas = null;
@@ -395,7 +396,7 @@ export default class CuentaGranariaNew extends LightningElement {
     if (plats.length === 1) {
       this.biotecnologia = plats[0].value;
     }
-    if (this.isTrigo) {
+    if (this.isVarietal) {
       this.cargarCampanas(this.cultivo, {
         entrarSiHayUrl: true,
         entrarActual: true
@@ -445,9 +446,11 @@ export default class CuentaGranariaNew extends LightningElement {
       if (porId) return porId;
     }
     if (this.tieneMarcasUrl() || this.leerParametro("campana")) {
-      return (
-        lista.find((c) => String(c.Name).toUpperCase() === "TRIGO") || null
-      );
+      const varietales = lista.filter((c) => this.nombreEsVarietal(c.Name));
+      if (varietales.length === 1) {
+        return varietales[0];
+      }
+      return null;
     }
     return null;
   }
@@ -538,7 +541,7 @@ export default class CuentaGranariaNew extends LightningElement {
     const campanaUrl = this.leerParametro("campana");
     if (this.campanaIngresada && !campanaUrl) {
       this.cerrarCampanaSinHistorial();
-      if (this.isTrigo) {
+      if (this.isVarietal) {
         this.step = 1;
         this.biotecnologia = null;
         this.campanas = null;
@@ -623,6 +626,7 @@ export default class CuentaGranariaNew extends LightningElement {
       this.errorCarga = false;
       const data = await getLoadData();
       this.cultivos = data.cultivos;
+      this.cultivosVarietales = data.cultivosVarietales || [];
       if (!vistaGa4Enviada) {
         vistaGa4Enviada = true;
         trackGa4Event("cuenta_granaria_vista", { portal: "Productor" });
@@ -665,11 +669,11 @@ export default class CuentaGranariaNew extends LightningElement {
     if (!cultivo || this.mostrarEsqueleto || this.errorCarga) return null;
     const base = `Cuenta Granaria · ${cultivo}`;
     if (this.vistaVariedades) return `${base} · Variedades`;
-    if (this.campanaIngresada && this.isTrigo)
+    if (this.campanaIngresada && this.isVarietal)
       return `${base} · Resumen varietal`;
     if (
       this.step === 3 &&
-      !this.isTrigo &&
+      !this.isVarietal &&
       Array.isArray(this.campanas) &&
       !this.campanaIngresada
     ) {
@@ -748,7 +752,7 @@ export default class CuentaGranariaNew extends LightningElement {
       });
       console.log("Campañas con totales:", JSON.stringify(result));
       this.regularizarPorCampana = {};
-      if (this.isTrigo && result && result.length) {
+      if (this.isVarietal && result && result.length) {
         this.regularizarPorCampana =
           (await getRegularizarPorCampana({
             campaniaIds: result.map((c) => c.id),
@@ -774,7 +778,7 @@ export default class CuentaGranariaNew extends LightningElement {
       camp = this.decoratedCampanas.find((item) => item.isCurrent);
     }
     if (!camp) return;
-    if (!this.isTrigo && camp.ingresarDisabled) return;
+    if (!this.isVarietal && camp.ingresarDisabled) return;
     this.aplicarIngresoCampana(camp.id);
   }
 
@@ -786,7 +790,7 @@ export default class CuentaGranariaNew extends LightningElement {
 
   aplicarIngresoCampana(campanaId) {
     this.campanaSeleccionada = campanaId;
-    if (this.isTrigo) {
+    if (this.isVarietal) {
       this.varietalCargado = false;
       this.mostrarVarietal = true;
     } else {
@@ -839,11 +843,11 @@ export default class CuentaGranariaNew extends LightningElement {
       const ingresarDisabled = !isCurrent || showPPH;
 
       const regularizar =
-        this.isTrigo && !showPPH ? this.regularizarPorCampana?.[c.id] : null;
+        this.isVarietal && !showPPH ? this.regularizarPorCampana?.[c.id] : null;
       const aRegularizar = Number(regularizar?.toneladas) || 0;
       const conRegularizar = aRegularizar > 0;
       const sinHT =
-        this.isTrigo &&
+        this.isVarietal &&
         isCurrent &&
         !showPPH &&
         !conRegularizar &&
@@ -934,7 +938,7 @@ export default class CuentaGranariaNew extends LightningElement {
     this.campanaSeleccionada = campanaId;
     this._scrollToResumen = true;
     trackGa4Event("cuenta_granaria_creditos", this.paramsGa4());
-    if (this.isTrigo) {
+    if (this.isVarietal) {
       this.totales = null;
       this.varietalCargado = false;
       this.mostrarVarietal = true;
@@ -1078,7 +1082,7 @@ export default class CuentaGranariaNew extends LightningElement {
 
   handleComprarHTCampana() {
     const entrada = {
-      cultivo: "trigo",
+      cultivo: (this.cultivoName || "").toLowerCase(),
       tipo: "disponible",
       origen: "cuenta_granaria_campana",
       accion: "comprar",
@@ -1105,8 +1109,21 @@ export default class CuentaGranariaNew extends LightningElement {
     this.varietalCargado = false;
   }
 
-  get isTrigo() {
-    return this.cultivoName === "TRIGO";
+  nombreEsVarietal(nombre) {
+    const n = String(nombre || "")
+      .trim()
+      .toUpperCase();
+    if (!n) return false;
+    const fromApex = (this.cultivosVarietales || [])
+      .map((item) => String(item || "").trim().toUpperCase())
+      .filter(Boolean);
+    if (fromApex.includes(n)) return true;
+    // SE-431 Etapa 1: cebada entra como varietal aunque el CMT todavía liste solo TRIGO.
+    return n === "CEBADA";
+  }
+
+  get isVarietal() {
+    return this.nombreEsVarietal(this.cultivoName);
   }
 
   onError(e) {
@@ -1135,7 +1152,7 @@ export default class CuentaGranariaNew extends LightningElement {
     if (this._reintento === "campanas" && this.cultivo) {
       this.cargarCampanas(this.cultivo, {
         entrarSiHayUrl: true,
-        entrarActual: this.isTrigo
+        entrarActual: this.isVarietal
       });
       return;
     }
@@ -1143,7 +1160,7 @@ export default class CuentaGranariaNew extends LightningElement {
       this.template.querySelector("c-cuenta-granaria-varietal")?.recargar();
       return;
     }
-    if (this.campanaSeleccionada && !this.isTrigo) {
+    if (this.campanaSeleccionada && !this.isVarietal) {
       this.getData();
       return;
     }
@@ -1251,11 +1268,11 @@ export default class CuentaGranariaNew extends LightningElement {
   }
 
   get showHTInfo() {
-    return this.showCampanaSelector && !this.isTrigo;
+    return this.showCampanaSelector && !this.isVarietal;
   }
 
   get muestraVolverPlataforma() {
-    return this.showStep3Panel && this.isTrigo && !this.campanaIngresada;
+    return this.showStep3Panel && this.isVarietal && !this.campanaIngresada;
   }
 
   get textoVolverPaso3() {
@@ -1263,7 +1280,7 @@ export default class CuentaGranariaNew extends LightningElement {
   }
 
   get campLayoutClass() {
-    return "cg-camp-layout" + (this.isTrigo ? " is-solo" : "");
+    return "cg-camp-layout" + (this.isVarietal ? " is-solo" : "");
   }
 
   get showInfoRegaliaEnlist() {

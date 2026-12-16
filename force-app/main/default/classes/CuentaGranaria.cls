@@ -136,7 +136,10 @@ public without sharing class CuentaGranaria {
           Fecha_Vencimiento_Tonelada__c
         FROM Cultivo__c
         WHERE Sembra_Evolucion__c = TRUE
-      ]
+      ],
+      'cultivosVarietales' => new List<String>(
+        CuentaGranariaVarietalCreditoService.obtenerCultivosVarietales()
+      )
     };
   }
 
