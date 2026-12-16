@@ -38,7 +38,8 @@ public with sharing class LicenseReportService {
                 return new ServiceResponse(false, 'Los parámetros userId y contactId son requeridos', null, null);
             }
             
-            String jwtToken = CustomJWTSigner.singleNewLicenseRequestJWTSigner(userId, contactId);
+            // Report API espera JWT plano (no el token AES del redirect al browser).
+            String jwtToken = CustomJWTSigner.singleNewLicenseRequestJwtPlain(userId, contactId);
             if (String.isBlank(jwtToken)) {
                 return new ServiceResponse(false, 'Error al generar el token de autenticación', null, null);
             }
