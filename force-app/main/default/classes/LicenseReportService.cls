@@ -59,7 +59,7 @@ public with sharing class LicenseReportService {
             request.setEndpoint(endpoint);
             request.setMethod('GET');
             
-            request.setTimeout(30000); // 30 segundos
+            request.setTimeout(120000); // 120 segundos
             
             Http http = new Http();
             HttpResponse response = http.send(request);
