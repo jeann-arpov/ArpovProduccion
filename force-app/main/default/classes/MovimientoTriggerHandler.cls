@@ -99,58 +99,33 @@ public with sharing class MovimientoTriggerHandler extends TriggerHandler {
   ) {
     Map<Id, Decimal> saldoPorOpp = new Map<Id, Decimal>();
 
-    List<AggregateResult> results;
-    List<Movimientos__c> sinImporteComprobante;
-    Boolean hayOldMap = oldMap != null && !oldMap.isEmpty();
-    Id[] idsEnTrigger = hayOldMap ? new List<Id>(oldMap.keySet()) : null;
-
-    if (!hayOldMap) {
-      results = [
-        SELECT Oportunidad__c oppId, SUM(Importe_Moneda_Comprobante__c) total
+    List<Movimientos__c> movimientos;
+    if (oldMap == null || oldMap.isEmpty()) {
+      movimientos = [
+        SELECT
+          Oportunidad__c,
+          Tipo_de_Movimiento__c,
+          Importe__c,
+          Moneda__c,
+          Tipo_de_Cambio__c
         FROM Movimientos__c
         WHERE Oportunidad__c IN :oppIds
-        GROUP BY Oportunidad__c
-      ];
-      sinImporteComprobante = [
-        SELECT
-          Id,
-          Oportunidad__c,
-          Tipo_de_Movimiento__c,
-          Importe__c,
-          Moneda__c,
-          Tipo_de_Cambio__c
-        FROM Movimientos__c
-        WHERE Oportunidad__c IN :oppIds AND Importe_Moneda_Comprobante__c = NULL
       ];
     } else {
-      results = [
-        SELECT Oportunidad__c oppId, SUM(Importe_Moneda_Comprobante__c) total
-        FROM Movimientos__c
-        WHERE Oportunidad__c IN :oppIds AND Id NOT IN :idsEnTrigger
-        GROUP BY Oportunidad__c
-      ];
-      sinImporteComprobante = [
+      Id[] idsEnTrigger = new List<Id>(oldMap.keySet());
+      movimientos = [
         SELECT
-          Id,
           Oportunidad__c,
           Tipo_de_Movimiento__c,
           Importe__c,
           Moneda__c,
           Tipo_de_Cambio__c
         FROM Movimientos__c
-        WHERE
-          Oportunidad__c IN :oppIds
-          AND Importe_Moneda_Comprobante__c = NULL
-          AND Id NOT IN :idsEnTrigger
+        WHERE Oportunidad__c IN :oppIds AND Id NOT IN :idsEnTrigger
       ];
     }
 
-    for (AggregateResult ar : results) {
-      Decimal total = (Decimal) ar.get('total');
-      saldoPorOpp.put((Id) ar.get('oppId'), total == null ? 0 : total);
-    }
-
-    for (Movimientos__c mov : sinImporteComprobante) {
+    for (Movimientos__c mov : movimientos) {
       Decimal importe = importeMonedaComprobante(
         mov,
         divisaPorOpp.get(mov.Oportunidad__c)
