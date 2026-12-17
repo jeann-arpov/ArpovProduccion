@@ -1,0 +1,43 @@
+<aura:component controller="BatchApexMonitorAuraService" implements="lightning:isUrlAddressable" access="global">
+
+    <lightning:notificationsLibrary aura:id="notifLib"/>
+
+    <aura:attribute name="pageReference" type="Object"/>
+    <aura:attribute name="batchId" type="String" />
+    <aura:attribute name="title" type="String" />
+    <aura:attribute name="navigateToList" type="String" />
+    <aura:attribute name="navigateToSobject" type="String" />
+    <aura:attribute name="recordIds" type="String" />
+    <aura:attribute name="resumenMessage" type="String" />
+    <aura:attribute name="showResumen" type="Boolean" default="false" />
+    <aura:attribute name="processCompleted" type="Boolean" default="false" />
+
+    <aura:handler name="init" value="{!this}" action="{!c.handleOnInitComponent}"/>
+    <aura:handler name="change" value="{!v.pageReference}" action="{!c.handleOnInitComponent}"/>
+
+    <aura:if isTrue="{!v.batchId}">
+        <lightning:card footer="" title="{!v.title}">
+            <p class="slds-p-horizontal_small">
+                <c:batchApexMonitor oncompleted="{!c.handleOnCompleted}" value="{!v.batchId}"></c:batchApexMonitor>
+            </p>
+
+            <aura:if isTrue="{!v.showResumen}">
+                <div class="slds-p-horizontal_small slds-p-bottom_small">
+                    <div class="slds-notify slds-notify_alert slds-theme_alert-texture slds-theme_warning" role="alert">
+                        <div>
+                            <h2 class="slds-text-heading_small slds-m-bottom_xx-small">Resumen de conversión</h2>
+                            <p style="white-space: pre-line;">{!v.resumenMessage}</p>
+                        </div>
+                    </div>
+                </div>
+            </aura:if>
+
+            <aura:if isTrue="{!v.processCompleted}">
+                <p class="slds-p-horizontal_small slds-p-bottom_small">
+                    <lightning:button label="Continuar" variant="brand" onclick="{!c.handleNavigate}" />
+                </p>
+            </aura:if>
+        </lightning:card>
+    </aura:if>
+
+</aura:component>

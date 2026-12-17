@@ -360,6 +360,23 @@ public with sharing class ConvertirVentasInformadasResumenUtil {
         Integer bolsasCero,
         Integer errores
     ) {
+        return formatearMensajeResultado(convertidas, bolsasCero, errores, null);
+    }
+
+    public static String formatearMensajeResultado(
+        Integer convertidas,
+        Integer bolsasCero,
+        Integer errores,
+        List<String> erroresDetalle
+    ) {
+        if (convertidas == 0 && bolsasCero == 0 && errores == 0) {
+            return 'Proceso finalizado: no se encontraron registros para convertir.';
+        }
+
+        if (convertidas > 0 && bolsasCero == 0 && errores == 0) {
+            return 'Proceso finalizado: ' + convertidas + ' ventas convertidas correctamente.';
+        }
+
         List<String> lineas = new List<String>{ 'Proceso finalizado:' };
 
         if (convertidas > 0) {
@@ -374,18 +391,103 @@ public with sharing class ConvertirVentasInformadasResumenUtil {
         }
 
         if (errores > 0) {
-            lineas.add('• ' + errores + ' registros con error al convertir.');
-        }
-
-        if (convertidas == 0 && bolsasCero == 0 && errores == 0) {
-            return 'Proceso finalizado: no se encontraron registros para convertir.';
-        }
-
-        if (convertidas > 0 && bolsasCero == 0 && errores == 0) {
-            return 'Proceso finalizado: ' + convertidas + ' ventas convertidas correctamente.';
+            lineas.add(lineaErrores(errores, erroresDetalle));
         }
 
         return String.join(lineas, '\n');
+    }
+
+    private static String lineaErrores(Integer errores, List<String> erroresDetalle) {
+        List<String> motivos = motivosAgrupados(erroresDetalle);
+        if (motivos.isEmpty()) {
+            return '• ' + errores + ' no se convirtieron.';
+        }
+        if (motivos.size() == 1) {
+            return '• ' + errores + ' no se convirtieron: ' + motivos[0];
+        }
+
+        List<String> partes = new List<String>();
+        for (String motivo : motivos) {
+            partes.add(motivo);
+        }
+        return '• ' + errores + ' no se convirtieron: ' + String.join(partes, ' ');
+    }
+
+    private static List<String> motivosAgrupados(List<String> erroresDetalle) {
+        List<String> motivos = new List<String>();
+        if (erroresDetalle == null) {
+            return motivos;
+        }
+
+        Set<String> vistos = new Set<String>();
+        for (String detalle : erroresDetalle) {
+            String motivo = motivoLegible(detalle);
+            if (String.isBlank(motivo) || vistos.contains(motivo)) {
+                continue;
+            }
+            vistos.add(motivo);
+            motivos.add(motivo);
+        }
+        return motivos;
+    }
+
+    @TestVisible
+    private static String motivoLegible(String detalle) {
+        if (String.isBlank(detalle)) {
+            return null;
+        }
+
+        String mensaje = detalle;
+        Integer separador = detalle.indexOf(' : Error ');
+        if (separador >= 0) {
+            mensaje = detalle.substring(separador + ' : Error '.length());
+        }
+        mensaje = mensaje.replace('\n', ' ').replaceAll('\\s+', ' ').trim();
+
+        if (mensaje.contains('UNABLE_TO_LOCK_ROW')) {
+            String cuenta = nombreCuentaGranaria(mensaje);
+            if (cuenta != null) {
+                return 'al crear la hectárea tecnológica no se pudo actualizar la cuenta granaria '
+                    + cuenta + ' (registro bloqueado).';
+            }
+            return 'al crear la hectárea tecnológica no se pudo actualizar la cuenta granaria (registro bloqueado por otro proceso).';
+        }
+
+        if (
+            mensaje.contains('Too many SOQL') ||
+            mensaje.contains('consultas SOQL')
+        ) {
+            return 'al crear la hectárea tecnológica se superó el límite de consultas de Salesforce.';
+        }
+
+        if (mensaje.length() > 160) {
+            mensaje = mensaje.substring(0, 157) + '...';
+        }
+        return mensaje;
+    }
+
+    private static String nombreCuentaGranaria(String mensaje) {
+        Matcher coincidencia = Pattern.compile('(a7S[a-zA-Z0-9]{12,15})').matcher(mensaje);
+        if (!coincidencia.find()) {
+            return null;
+        }
+
+        Id cuentaId;
+        try {
+            cuentaId = (Id) coincidencia.group(1);
+        } catch (Exception ex) {
+            return null;
+        }
+        if (cuentaId.getSObjectType() != Cuenta_Granaria__c.SObjectType) {
+            return null;
+        }
+
+        List<Cuenta_Granaria__c> cuentas = [
+            SELECT Name
+            FROM Cuenta_Granaria__c
+            WHERE Id = :cuentaId
+        ];
+        return cuentas.isEmpty() ? null : cuentas[0].Name;
     }
 
     public static String formatearResultadoDesdeRegistros(Id loteId, Set<Id> recordIds) {

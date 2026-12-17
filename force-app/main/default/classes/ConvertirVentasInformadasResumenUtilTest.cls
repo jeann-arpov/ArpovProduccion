@@ -26,6 +26,19 @@ private class ConvertirVentasInformadasResumenUtilTest {
 
         String sinRegistros = ConvertirVentasInformadasResumenUtil.formatearMensajeResultado(0, 0, 0);
         System.assert(sinRegistros.contains('no se encontraron registros'));
+
+        String conBloqueo = ConvertirVentasInformadasResumenUtil.formatearMensajeResultado(
+            95,
+            0,
+            5,
+            new List<String>{
+                'Record x : Error UNABLE_TO_LOCK_ROW, unable to obtain exclusive access to this record'
+            }
+        );
+        System.assert(conBloqueo.contains('95 ventas convertidas correctamente'), conBloqueo);
+        System.assert(conBloqueo.contains('5 no se convirtieron:'), conBloqueo);
+        System.assert(conBloqueo.contains('cuenta granaria'), conBloqueo);
+        System.assert(conBloqueo.startsWith('Proceso finalizado:'), conBloqueo);
     }
 
     @IsTest
