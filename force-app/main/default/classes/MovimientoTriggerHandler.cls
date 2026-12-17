@@ -48,7 +48,8 @@ public with sharing class MovimientoTriggerHandler extends TriggerHandler {
 
     Map<Id, Decimal> saldoPorOpp = saldoDisponiblePorOportunidad(
       oppsAValidar,
-      oldMap
+      oldMap,
+      divisaPorOpp
     );
 
     for (Movimientos__c mov : nuevos) {
@@ -93,25 +94,54 @@ public with sharing class MovimientoTriggerHandler extends TriggerHandler {
 
   private static Map<Id, Decimal> saldoDisponiblePorOportunidad(
     Set<Id> oppIds,
-    Map<Id, Movimientos__c> oldMap
+    Map<Id, Movimientos__c> oldMap,
+    Map<Id, String> divisaPorOpp
   ) {
     Map<Id, Decimal> saldoPorOpp = new Map<Id, Decimal>();
 
     List<AggregateResult> results;
-    if (oldMap == null || oldMap.isEmpty()) {
+    List<Movimientos__c> sinImporteComprobante;
+    Boolean hayOldMap = oldMap != null && !oldMap.isEmpty();
+    Id[] idsEnTrigger = hayOldMap ? new List<Id>(oldMap.keySet()) : null;
+
+    if (!hayOldMap) {
       results = [
         SELECT Oportunidad__c oppId, SUM(Importe_Moneda_Comprobante__c) total
         FROM Movimientos__c
         WHERE Oportunidad__c IN :oppIds
         GROUP BY Oportunidad__c
       ];
+      sinImporteComprobante = [
+        SELECT
+          Id,
+          Oportunidad__c,
+          Tipo_de_Movimiento__c,
+          Importe__c,
+          Moneda__c,
+          Tipo_de_Cambio__c
+        FROM Movimientos__c
+        WHERE Oportunidad__c IN :oppIds AND Importe_Moneda_Comprobante__c = NULL
+      ];
     } else {
-      Id[] idsEnTrigger = new List<Id>(oldMap.keySet());
       results = [
         SELECT Oportunidad__c oppId, SUM(Importe_Moneda_Comprobante__c) total
         FROM Movimientos__c
         WHERE Oportunidad__c IN :oppIds AND Id NOT IN :idsEnTrigger
         GROUP BY Oportunidad__c
+      ];
+      sinImporteComprobante = [
+        SELECT
+          Id,
+          Oportunidad__c,
+          Tipo_de_Movimiento__c,
+          Importe__c,
+          Moneda__c,
+          Tipo_de_Cambio__c
+        FROM Movimientos__c
+        WHERE
+          Oportunidad__c IN :oppIds
+          AND Importe_Moneda_Comprobante__c = NULL
+          AND Id NOT IN :idsEnTrigger
       ];
     }
 
@@ -119,6 +149,18 @@ public with sharing class MovimientoTriggerHandler extends TriggerHandler {
       Decimal total = (Decimal) ar.get('total');
       saldoPorOpp.put((Id) ar.get('oppId'), total == null ? 0 : total);
     }
+
+    for (Movimientos__c mov : sinImporteComprobante) {
+      Decimal importe = importeMonedaComprobante(
+        mov,
+        divisaPorOpp.get(mov.Oportunidad__c)
+      );
+      Decimal actual = saldoPorOpp.containsKey(mov.Oportunidad__c)
+        ? saldoPorOpp.get(mov.Oportunidad__c)
+        : 0;
+      saldoPorOpp.put(mov.Oportunidad__c, actual + importe);
+    }
+
     return saldoPorOpp;
   }
 
@@ -143,9 +185,7 @@ public with sharing class MovimientoTriggerHandler extends TriggerHandler {
 
     String tipo = mov.Tipo_de_Movimiento__c;
     Decimal multiplicador = multiplicadorMovimiento(tipo);
-    Boolean comprobanteNoARS =
-      divisaComprobante != null &&
-      divisaComprobante != 'ARS';
+    Boolean comprobanteNoARS = divisaComprobante != 'ARS';
 
     if (
       tipo == 'NCT' ||
