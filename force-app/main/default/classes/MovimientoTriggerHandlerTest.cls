@@ -159,6 +159,35 @@ private class MovimientoTriggerHandlerTest {
   }
 
   @IsTest
+  static void tieneEnCuentaNotaDeCreditoEnElSaldo() {
+    Opportunity opp = crearOportunidad(100, 'USD');
+    insert crearMovimiento(opp, 'FC', 100, 'USD');
+    insert crearMovimiento(opp, 'NC', 40, 'USD');
+
+    Test.startTest();
+    try {
+      insert crearMovimiento(opp, 'APSE', 70, 'USD');
+      System.assert(false, 'Debió rechazar el APSE que supera el saldo neto');
+    } catch (DmlException e) {
+      System.assert(
+        e.getMessage().contains('supera el saldo disponible'),
+        'Mensaje inesperado: ' + e.getMessage()
+      );
+    }
+    insert crearMovimiento(opp, 'APSE', 60, 'USD');
+    Test.stopTest();
+
+    System.assertEquals(
+      1,
+      [
+        SELECT COUNT()
+        FROM Movimientos__c
+        WHERE Oportunidad__c = :opp.Id AND Tipo_de_Movimiento__c = 'APSE'
+      ]
+    );
+  }
+
+  @IsTest
   static void permiteActualizacionDeAPSEQueNoSuperaSaldo() {
     Opportunity opp = crearOportunidad(100, 'USD');
     insert crearMovimiento(opp, 'FC', 100, 'USD');

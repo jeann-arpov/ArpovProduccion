@@ -42,6 +42,7 @@ public with sharing class MovimientoTriggerHandler extends TriggerHandler {
       SELECT Id, Divisa_Comprobante__c
       FROM Opportunity
       WHERE Id IN :oppsAValidar
+      FOR UPDATE
     ]) {
       divisaPorOpp.put(opp.Id, opp.Divisa_Comprobante__c);
     }
