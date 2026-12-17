@@ -1,10 +1,15 @@
 public with sharing class ReporteVarietalController {
-  private static final String CULTIVO = 'TRIGO';
+  private static String cultivoFiltro = 'TRIGO';
   private static final String SIN_VARIEDAD = 'Sin variedad';
   private static final String SIN_SEMILLERO = 'Sin semillero';
 
-  @AuraEnabled
   public static Opciones getOpciones(Id productorId) {
+    return getOpciones(productorId, null);
+  }
+
+  @AuraEnabled
+  public static Opciones getOpciones(Id productorId, String cultivo) {
+    cultivoFiltro = resolverCultivo(cultivo);
     validarProductor(productorId);
 
     Opciones opciones = new Opciones();
@@ -15,7 +20,7 @@ public with sharing class ReporteVarietalController {
       FROM Tonelada__c
       WHERE
         Cuenta_Granaria__r.Productor__c = :productorId
-        AND Cuenta_Granaria__r.Cultivo__r.Name = :CULTIVO
+        AND Cuenta_Granaria__r.Cultivo__r.Name = :cultivoFiltro
         AND Cuenta_Granaria__r.Campania__c != NULL
         AND Variedad__c != NULL
         AND Fecha_Inicio__c <= TODAY
@@ -62,7 +67,7 @@ public with sharing class ReporteVarietalController {
       FROM Tonelada__c
       WHERE
         Cuenta_Granaria__r.Productor__c = :productorId
-        AND Cuenta_Granaria__r.Cultivo__r.Name = :CULTIVO
+        AND Cuenta_Granaria__r.Cultivo__r.Name = :cultivoFiltro
         AND Variedad__c != NULL
         AND Fecha_Inicio__c <= TODAY
         AND Etapa__c != 'Pendiente'
@@ -82,13 +87,24 @@ public with sharing class ReporteVarietalController {
     return opciones;
   }
 
-  @AuraEnabled
   public static Reporte getReporte(
     Id productorId,
     Id campaniaId,
     String semillero,
     String estado
   ) {
+    return getReporte(productorId, campaniaId, semillero, estado, null);
+  }
+
+  @AuraEnabled
+  public static Reporte getReporte(
+    Id productorId,
+    Id campaniaId,
+    String semillero,
+    String estado,
+    String cultivo
+  ) {
+    cultivoFiltro = resolverCultivo(cultivo);
     validarProductor(productorId);
     if (campaniaId == null) {
       Campana_Agricola__c actual = campaniaActual(
@@ -103,7 +119,7 @@ public with sharing class ReporteVarietalController {
         'SELECT Variedad__c variedadId, Origen__c origen, SUM(Cantidad_con_Signo__c) toneladas ' +
         'FROM Tonelada__c ' +
         'WHERE Cuenta_Granaria__r.Productor__c = :productorId ' +
-        'AND Cuenta_Granaria__r.Cultivo__r.Name = :CULTIVO ' +
+        'AND Cuenta_Granaria__r.Cultivo__r.Name = :cultivoFiltro ' +
         'AND Cuenta_Granaria__r.Campania__c = :campaniaId ' +
         'AND Fecha_Inicio__c <= TODAY ' +
         'AND Etapa__c != \'Pendiente\' ' +
@@ -219,7 +235,7 @@ public with sharing class ReporteVarietalController {
       for (Cultivo__c cultivo : [
         SELECT Id
         FROM Cultivo__c
-        WHERE Name = :CULTIVO
+        WHERE Name = :cultivoFiltro
       ]) {
         cultivoIds.add(cultivo.Id);
       }
@@ -250,7 +266,7 @@ public with sharing class ReporteVarietalController {
     for (Cuenta_Granaria__c cg : [
       SELECT Cultivo__c
       FROM Cuenta_Granaria__c
-      WHERE Productor__c = :productorId AND Cultivo__r.Name = :CULTIVO
+      WHERE Productor__c = :productorId AND Cultivo__r.Name = :cultivoFiltro
       LIMIT 50
     ]) {
       cultivoIds.add(cg.Cultivo__c);
@@ -301,6 +317,10 @@ public with sharing class ReporteVarietalController {
       : 0;
   }
 
+  private static String resolverCultivo(String cultivo) {
+    return String.isBlank(cultivo) ? 'TRIGO' : cultivo.trim().toUpperCase();
+  }
+
   private static void validarProductor(Id productorId) {
     if (
       productorId == null ||
@@ -319,7 +339,7 @@ public with sharing class ReporteVarietalController {
       'SELECT COUNT() FROM Expediente_de_Negativos__c ' +
       'WHERE Cuenta__c = :productorId ' +
       'AND Estado_de_la_Etapa__c != \'Finalizado\' ' +
-      'AND (Cuenta_Granaria__r.Cultivo__r.Name = :CULTIVO OR Campania__r.Cultivo__r.Name = :CULTIVO) ';
+      'AND (Cuenta_Granaria__r.Cultivo__r.Name = :cultivoFiltro OR Campania__r.Cultivo__r.Name = :cultivoFiltro) ';
     if (campaniaId != null) {
       consulta += 'AND (Campania__c = :campaniaId OR Cuenta_Granaria__r.Campania__c = :campaniaId) ';
     }

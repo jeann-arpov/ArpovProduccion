@@ -49,7 +49,7 @@
           <div class="cgv-detalle-head">
             <div>
               <p class="cgv-eyebrow">
-                {detalleVista.marca} · Trigo {campaniaLabel}
+                {detalleVista.marca} · {cultivoLabel} {campaniaLabel}
               </p>
               <div class="cgv-detalle-title-row">
                 <h2 class="cgv-title cgv-title-xl">{detalleVista.variedad}</h2>
@@ -446,7 +446,7 @@
             </button>
           </div>
           <p class="cgv-empty" if:true={sinMarcas}>
-            No hay marcas con compras o entregas de trigo en esta campaña.
+            {textoSinMarcas}
           </p>
 
           <div class="cgv-marca-grid" role="group" aria-label="Marcas">
@@ -518,7 +518,7 @@
             <header class="cgv-var-head">
               <div>
                 <p class="cgv-eyebrow cgv-solo-movil">
-                  Trigo · Campaña {campaniaLabel}
+                  {textoEyebrowVariedades}
                 </p>
                 <h2 class="cgv-title cgv-solo-desk">
                   Variedades de las marcas elegidas

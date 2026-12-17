@@ -458,10 +458,17 @@
   object-fit: contain;
 }
 
+.cgv-marca-top > span:nth-child(2) {
+  min-width: 0;
+  flex: 1;
+}
+
 .cgv-marca-name {
   display: block;
   font-family: "Montserrat", "Roboto", Arial, sans-serif;
   font-weight: 800;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .cgv-marca-meta {
@@ -1196,6 +1203,11 @@
     min-width: 0;
     padding-right: 0;
     gap: 10px;
+  }
+
+  .cgv-marca-top > span:nth-child(2) {
+    min-width: 0;
+    flex: 1;
   }
 
   .cgv-logo,

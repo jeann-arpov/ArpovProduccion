@@ -113,7 +113,7 @@
             <componentInstance>
                 <componentInstanceProperties>
                     <name>modo</name>
-                    <value>trigo</value>
+                    <value>varietal</value>
                 </componentInstanceProperties>
                 <componentName>cuentaGranariaToneladasLista</componentName>
                 <identifier>c_cuentaGranariaToneladasLista</identifier>

@@ -56,6 +56,7 @@ function logoMarca(idObtentor) {
 
 export default class CuentaGranariaVarietal extends LightningElement {
   @api campaniaLabel;
+  @api cultivoName = "TRIGO";
   @api subsistema;
   @api esPph = false;
   @api cifraCampana = 0;
@@ -227,8 +228,25 @@ export default class CuentaGranariaVarietal extends LightningElement {
     return false;
   }
 
+  get cultivoLabel() {
+    const nombre = String(this.cultivoName || "TRIGO")
+      .trim()
+      .toUpperCase();
+    return nombre || "TRIGO";
+  }
+
   get heroCrop() {
-    return this.campaniaLabel ? `TRIGO · ${this.campaniaLabel}` : "TRIGO";
+    return this.campaniaLabel
+      ? `${this.cultivoLabel} · ${this.campaniaLabel}`
+      : this.cultivoLabel;
+  }
+
+  get textoSinMarcas() {
+    return `No hay marcas con compras o entregas de ${this.cultivoLabel.toLowerCase()} en esta campaña.`;
+  }
+
+  get textoEyebrowVariedades() {
+    return `${this.cultivoLabel} · Campaña ${this.campaniaLabel || ""}`.trim();
   }
 
   get mostrarCifras() {
@@ -1006,7 +1024,11 @@ export default class CuentaGranariaVarietal extends LightningElement {
 
   // Compra HT (crearCompra2) lee el contexto desde sessionStorage (sin query params en la URL).
   irACompraHT(datos) {
-    const entrada = { cultivo: "trigo", tipo: "disponible", paso: "variedad" };
+    const entrada = {
+      cultivo: String(this.cultivoName || "trigo").toLowerCase(),
+      tipo: "disponible",
+      paso: "variedad"
+    };
     Object.keys(datos).forEach((clave) => {
       const valor = datos[clave];
       if (valor !== undefined && valor !== null && valor !== "") {
@@ -1041,7 +1063,7 @@ export default class CuentaGranariaVarietal extends LightningElement {
       }));
       const periodo = (this.campaniaLabel || "campania").replace(/\//g, "-");
       downloadVentasWorkbook(
-        `entregas_trigo_${periodo}.xlsx`,
+        `entregas_${this.cultivoLabel.toLowerCase()}_${periodo}.xlsx`,
         rows,
         ENTREGAS_HEADERS,
         "Entregas Bolsatech"
@@ -1137,7 +1159,10 @@ export default class CuentaGranariaVarietal extends LightningElement {
   }
 
   paramsGa4() {
-    return { cultivo: "TRIGO", campaña: this.campaniaLabel };
+    return {
+      cultivo: String(this.cultivoName || "TRIGO").toUpperCase(),
+      campaña: this.campaniaLabel
+    };
   }
 
   semilleroGa4(marca) {
