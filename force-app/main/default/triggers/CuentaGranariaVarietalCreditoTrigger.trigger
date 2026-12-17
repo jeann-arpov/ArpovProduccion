@@ -77,17 +77,29 @@ trigger CuentaGranariaVarietalCreditoTrigger on Hectareas_Tecnologicas__c(
     }
   }
   if (!htsSinCampania.isEmpty()) {
-    CuentaGranariaVarietalCreditoService.programarCompletarCampania(
-      htsSinCampania
-    );
+    if (CuentaGranariaVarietalCreditoService.estaDiferido()) {
+      CuentaGranariaVarietalCreditoService.anotarHtsSinCampania(htsSinCampania);
+    } else {
+      CuentaGranariaVarietalCreditoService.programarCompletarCampania(
+        htsSinCampania
+      );
+    }
   }
 
   for (String clave : claves) {
     List<String> partes = clave.split('\\|');
-    CuentaGranariaVarietalCreditoService.recalcularCreditos(
-      partes[0],
-      partes[1],
-      partes[2]
-    );
+    if (CuentaGranariaVarietalCreditoService.estaDiferido()) {
+      CuentaGranariaVarietalCreditoService.anotarClaveDiferida(
+        partes[0],
+        partes[1],
+        partes[2]
+      );
+    } else {
+      CuentaGranariaVarietalCreditoService.recalcularCreditos(
+        partes[0],
+        partes[1],
+        partes[2]
+      );
+    }
   }
 }

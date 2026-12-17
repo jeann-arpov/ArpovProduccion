@@ -52,6 +52,12 @@ public without sharing class CuentaGranariaVarietalCreditoService {
   private static Boolean jobCampaniaEncolado = false;
   private static Set<Id> htsPendientesCampania = new Set<Id>();
 
+  // Conversión de ventas informadas: no escribir la CG en cada tanda.
+  // Se anotan las claves y el batch las recalcula una vez al final.
+  private static Boolean diferirRecalculo = false;
+  private static Set<String> clavesDiferidas = new Set<String>();
+  private static Set<Id> htsDiferidasSinCampania = new Set<Id>();
+
   /**
    * Orquesta el recálculo de crédito y saldo por variedad para una
    * productor/cultivo/campaña, con protección anti-recursión
@@ -71,6 +77,51 @@ public without sharing class CuentaGranariaVarietalCreditoService {
     } finally {
       procesandoCreditos = false;
     }
+  }
+
+  public static void activarDiferido() {
+    diferirRecalculo = true;
+  }
+
+  public static void desactivarDiferido() {
+    diferirRecalculo = false;
+  }
+
+  public static Boolean estaDiferido() {
+    return diferirRecalculo;
+  }
+
+  public static void anotarClaveDiferida(
+    String productorId,
+    String cultivoId,
+    String campanaId
+  ) {
+    if (
+      String.isBlank(productorId) ||
+      String.isBlank(cultivoId) ||
+      String.isBlank(campanaId)
+    ) {
+      return;
+    }
+    clavesDiferidas.add(productorId + '|' + cultivoId + '|' + campanaId);
+  }
+
+  public static void anotarHtsSinCampania(Set<Id> htIds) {
+    if (htIds != null) {
+      htsDiferidasSinCampania.addAll(htIds);
+    }
+  }
+
+  public static Set<String> tomarClavesDiferidas() {
+    Set<String> copia = new Set<String>(clavesDiferidas);
+    clavesDiferidas.clear();
+    return copia;
+  }
+
+  public static Set<Id> tomarHtsSinCampania() {
+    Set<Id> copia = new Set<Id>(htsDiferidasSinCampania);
+    htsDiferidasSinCampania.clear();
+    return copia;
   }
 
   /**
