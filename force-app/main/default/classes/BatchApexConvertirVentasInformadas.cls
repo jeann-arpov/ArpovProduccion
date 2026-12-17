@@ -3,9 +3,28 @@ public with sharing class BatchApexConvertirVentasInformadas implements Database
   @TestVisible
   private static final String MSG_CANTIDAD_BOLSAS_CERO = ConvertirVentasInformadasResumenUtil.MSG_CANTIDAD_BOLSAS_CERO;
 
-  // Incidente 3473: el Flow "Venta CRM - Crear Hectárea Tecnológica" falla con
-  // QueryException tmpVar1 cuando el insert masivo bulkifica Get Records.
-  public static final Integer BATCH_SIZE = 1;
+  // Incidente 3473: el flow "Venta CRM - Crear Hectárea Tecnológica" fallaba con
+  // QueryException tmpVar1 en un insert masivo. Quedó corregido en septiembre 2026
+  // (entra solo en Sembrá Evolución sin HT). Incidente 4497: lote 10 para bajar el
+  // tiempo de Convertir Ventas. No subir de golpe; validar este tamaño antes.
+  public static final Integer BATCH_SIZE = 10;
+
+  // Lookup filter de Venta__c.Plataforma_Interface__c (isOptional=false).
+  // Si el CreatedBy no es un perfil de portal/interfaz, no copiar el lookup:
+  // si no, Database.insert falla con FIELD_FILTER_VALIDATION_EXCEPTION
+  // y no se convierte (p. ej. carga manual con perfil Administrador).
+  @TestVisible
+  private static final Set<String> PERFILES_PLATAFORMA_INTERFACE = new Set<String>{
+    'Interfaz Ventas',
+    'Distribuidor',
+    'Interfaces',
+    'Obtentor',
+    'Líder de Comunidad',
+    'Distribuidor Plus',
+    'Obtentor Plus',
+    'Sembra Evolucion - Lider',
+    'Sembra Evolucion - Operador'
+  };
 
   public List<String> errors = new List<String>();
   public Integer convertedCount = 0;
@@ -15,6 +34,8 @@ public with sharing class BatchApexConvertirVentasInformadas implements Database
   public Integer insertErrorCount = 0;
   private Lote__c lote;
   private Set<Id> recordIds;
+  private Set<String> clavesCreditoPendientes = new Set<String>();
+  private Set<Id> htsSinCampaniaPendientes = new Set<Id>();
 
   public BatchApexConvertirVentasInformadas(Lote__c lote) {
     this.lote = lote;
@@ -42,6 +63,8 @@ public with sharing class BatchApexConvertirVentasInformadas implements Database
     List<Venta__c> ventasToInsert = new List<Venta__c>();
 
     List<Ventas_Informadas__c> ventasInformadasToUpdate = new List<Ventas_Informadas__c>();
+
+    Map<Id, User> createdByUsers = usuariosCreatedBy(scope);
 
     for (Ventas_Informadas__c vInformadas : scope) {
       if (
@@ -99,7 +122,10 @@ public with sharing class BatchApexConvertirVentasInformadas implements Database
       venta.Fecha_Facturacion__c = vInformadas.Fecha_de_Facturacion__c;
       venta.Gestor__c = 'ARPOV';
       venta.Nro_de_Comprobante__c = vInformadas.N_de_Comprobante__c;
-      venta.Plataforma_Interface__c = vInformadas.CreatedById;
+      venta.Plataforma_Interface__c = plataformaInterfaceSiPasaFiltro(
+        vInformadas.CreatedById,
+        createdByUsers
+      );
       venta.Producto__c = vInformadas.Producto__c;
       venta.Destinatario__c = (vInformadas.Tipo_de_Comprobante__c == 'NC')
         ? vInformadas.Originante__c
@@ -122,7 +148,16 @@ public with sharing class BatchApexConvertirVentasInformadas implements Database
       ventasToInsert.add(venta);
     }
 
-    List<Database.SaveResult> svsrs = Database.insert(ventasToInsert, false);
+    Boolean diferirCuentas = !ventasToInsert.isEmpty();
+    if (diferirCuentas) {
+      CuentaGranariaVarietalCreditoService.activarDiferido();
+    }
+
+    List<Database.SaveResult> svsrs = new List<Database.SaveResult>();
+    try {
+      if (diferirCuentas) {
+        svsrs = Database.insert(ventasToInsert, false);
+      }
 
     Integer i = 0;
 
@@ -151,14 +186,134 @@ public with sharing class BatchApexConvertirVentasInformadas implements Database
       i++;
     }
 
-    update ventasInformadasToUpdate;
+    if (!ventasInformadasToUpdate.isEmpty()) {
+      update ventasInformadasToUpdate;
+    }
+    } finally {
+      if (diferirCuentas) {
+        if (clavesCreditoPendientes == null) {
+          clavesCreditoPendientes = new Set<String>();
+        }
+        if (htsSinCampaniaPendientes == null) {
+          htsSinCampaniaPendientes = new Set<Id>();
+        }
+        clavesCreditoPendientes.addAll(
+          CuentaGranariaVarietalCreditoService.tomarClavesDiferidas()
+        );
+        htsSinCampaniaPendientes.addAll(
+          CuentaGranariaVarietalCreditoService.tomarHtsSinCampania()
+        );
+        CuentaGranariaVarietalCreditoService.desactivarDiferido();
+      }
+    }
+  }
+
+  private static Map<Id, User> usuariosCreatedBy(
+    List<Ventas_Informadas__c> scope
+  ) {
+    Set<Id> userIds = new Set<Id>();
+    for (Ventas_Informadas__c vi : scope) {
+      if (vi.CreatedById != null) {
+        userIds.add(vi.CreatedById);
+      }
+    }
+    if (userIds.isEmpty()) {
+      return new Map<Id, User>();
+    }
+    return new Map<Id, User>(
+      [SELECT Id, Profile.Name FROM User WHERE Id IN :userIds]
+    );
+  }
+
+  @TestVisible
+  private static Id plataformaInterfaceSiPasaFiltro(
+    Id createdById,
+    Map<Id, User> createdByUsers
+  ) {
+    if (createdById == null || createdByUsers == null) {
+      return null;
+    }
+    User createdBy = createdByUsers.get(createdById);
+    if (
+      createdBy == null ||
+      createdBy.Profile == null ||
+      !PERFILES_PLATAFORMA_INTERFACE.contains(createdBy.Profile.Name)
+    ) {
+      return null;
+    }
+    return createdById;
   }
 
   public void finish(Database.BatchableContext BC) {
+    actualizarCuentasAlFinal();
+    guardarResumenEnLote();
     BatchErrorHelper.sendEmail(
       BC.getJobId(),
       errors,
       'Arpov: Errores en BatchApexConvertirVentasInformadas'
     );
+  }
+
+  private void actualizarCuentasAlFinal() {
+    if (htsSinCampaniaPendientes != null && !htsSinCampaniaPendientes.isEmpty()) {
+      try {
+        CuentaGranariaVarietalCreditoService.completarCampaniaYAcreditar(
+          htsSinCampaniaPendientes
+        );
+      } catch (Exception ex) {
+        errors.add(
+          'No se pudo completar la campaña de las HT: ' + ex.getMessage()
+        );
+      }
+    }
+
+    if (clavesCreditoPendientes == null || clavesCreditoPendientes.isEmpty()) {
+      return;
+    }
+
+    for (String clave : clavesCreditoPendientes) {
+      List<String> partes = clave.split('\\|');
+      if (partes.size() != 3) {
+        continue;
+      }
+      try {
+        CuentaGranariaVarietalCreditoService.recalcularCreditos(
+          partes[0],
+          partes[1],
+          partes[2]
+        );
+      } catch (Exception ex) {
+        errors.add(
+          'No se pudo actualizar la cuenta granaria: ' + ex.getMessage()
+        );
+      }
+    }
+  }
+
+  private void guardarResumenEnLote() {
+    if (lote == null || lote.Id == null) {
+      return;
+    }
+
+    String resumen = ConvertirVentasInformadasResumenUtil.formatearMensajeResultado(
+      convertedCount,
+      skippedBolsasCeroCount,
+      insertErrorCount,
+      insertErrorCount > 0 ? errors : null
+    );
+    if (String.isBlank(resumen)) {
+      return;
+    }
+    // Text(255) no guarda saltos de línea. El monitor los repone.
+    resumen = resumen.replace('\n', ' || ');
+    if (resumen.length() > 255) {
+      resumen = resumen.substring(0, 252) + '...';
+    }
+
+    try {
+      update new Lote__c(Id = lote.Id, Descripcion__c = resumen);
+    } catch (Exception ex) {
+      errors.add('No se pudo guardar el resumen en el lote: ' + ex.getMessage());
+    }
   }
 }

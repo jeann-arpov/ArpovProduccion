@@ -780,4 +780,25 @@ private class CuentaGranariaVarietalCreditoServiceTest {
     insert linea;
     return linea;
   }
+
+  @IsTest
+  static void diferirRecalculoAcumulaLaClave() {
+    CuentaGranariaVarietalCreditoService.activarDiferido();
+    System.assertEquals(true, CuentaGranariaVarietalCreditoService.estaDiferido());
+    CuentaGranariaVarietalCreditoService.anotarClaveDiferida(
+      '001000000000001',
+      'a01000000000001',
+      'a02000000000001'
+    );
+    CuentaGranariaVarietalCreditoService.anotarClaveDiferida(
+      '001000000000001',
+      'a01000000000001',
+      'a02000000000001'
+    );
+    Set<String> claves = CuentaGranariaVarietalCreditoService.tomarClavesDiferidas();
+    System.assertEquals(1, claves.size());
+    System.assertEquals(0, CuentaGranariaVarietalCreditoService.tomarClavesDiferidas().size());
+    CuentaGranariaVarietalCreditoService.desactivarDiferido();
+    System.assertEquals(false, CuentaGranariaVarietalCreditoService.estaDiferido());
+  }
 }

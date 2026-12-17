@@ -12,16 +12,22 @@ public with sharing class BatchApexMonitorAuraService {
             
             Double itemsProcessed = (Double)a.get('JobItemsProcessed');
             Double totalItems = (Double)a.get('TotalJobItems');
+            String status = (String)a.get('Status');
  
             BatchJob j = new BatchJob();
             j.name = (String)a.get('Name');
             j.createdDate = a.get('CreatedDate')!=null?((Datetime)a.get('CreatedDate')).format():'';
             j.completedDate = a.get('CompletedDate')!=null?((Datetime)a.get('CompletedDate')).format():'';
-            j.status = (String)a.get('Status');
+            j.status = status;
             j.extendedStatus = (String)a.get('ExtendedStatus');
- 
-            //Determine the pecent complete based on the number of batches complete
-            j.percentComplete = (totalItems == 0) ? 0 : ((itemsProcessed  / totalItems) * 100.0).intValue();
+
+            if (status == 'Completed') {
+                j.percentComplete = 100;
+            } else if (totalItems == null || totalItems == 0) {
+                j.percentComplete = 0;
+            } else {
+                j.percentComplete = ((itemsProcessed / totalItems) * 100.0).intValue();
+            }
  
             batchJobs.add(j);
             
@@ -29,6 +35,44 @@ public with sharing class BatchApexMonitorAuraService {
 
         return batchJobs;
     
+    }
+
+    @AuraEnabled
+    public static String getResumenConversionVentas(Id loteId, String recordIdsCsv) {
+        if (loteId == null) {
+            return null;
+        }
+
+        if (loteId.getSObjectType() == Lote__c.SObjectType) {
+            List<Lote__c> lotes = [
+                SELECT Descripcion__c
+                FROM Lote__c
+                WHERE Id = :loteId
+            ];
+            if (
+                !lotes.isEmpty() &&
+                lotes[0].Descripcion__c != null &&
+                lotes[0].Descripcion__c.startsWith('Proceso finalizado')
+            ) {
+                return lotes[0].Descripcion__c;
+            }
+        }
+
+        Set<Id> recordIds = ConvertirVentasInformadasResumenUtil.parseRecordIds(recordIdsCsv);
+        if (!recordIds.isEmpty()) {
+            return ConvertirVentasInformadasResumenUtil.formatearResultadoDesdeRegistros(
+                loteId,
+                recordIds
+            );
+        }
+
+        Integer convertidas = [
+            SELECT COUNT()
+            FROM Venta__c
+            WHERE Lote__c = :loteId
+        ];
+
+        return ConvertirVentasInformadasResumenUtil.formatearMensajeResultado(convertidas, 0, 0);
     }
  
     //This is the wrapper class the includes the job itself and a value for the percent complete
