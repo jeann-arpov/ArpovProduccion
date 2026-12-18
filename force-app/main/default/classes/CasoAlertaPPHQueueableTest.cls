@@ -5,7 +5,7 @@ private class CasoAlertaPPHQueueableTest {
     Plan_de_Siembra__c plan = crearPlanEnPreparacion();
 
     Test.startTest();
-    plan.Criterio_Alerta__c = '03 - Deuda o expedientes abiertos';
+    plan.Criterio_Alerta__c = '03 - Deuda FCRE3';
     update plan;
     Test.stopTest();
 
@@ -32,10 +32,7 @@ private class CasoAlertaPPHQueueableTest {
     System.assertEquals('PPH', caso.Tema__c);
     System.assertEquals('Abierto', caso.Status);
     System.assertEquals(plan.Productor__c, caso.AccountId);
-    System.assertEquals(
-      '03 - Deuda o expedientes abiertos',
-      caso.Criterio_Alerta__c
-    );
+    System.assertEquals('03 - Deuda FCRE3', caso.Criterio_Alerta__c);
     System.assertEquals('En Preparación', caso.Estado_Adhesion__c);
 
     Plan_de_Siembra__c planConCampania = [
@@ -53,9 +50,9 @@ private class CasoAlertaPPHQueueableTest {
   static void actualizaCasoExistenteSinDuplicar() {
     Plan_de_Siembra__c plan = crearPlanEnPreparacion();
     Test.startTest();
-    plan.Criterio_Alerta__c = '03 - Deuda o expedientes abiertos';
+    plan.Criterio_Alerta__c = '03 - Deuda FCRE3';
     update plan;
-    plan.Criterio_Alerta__c = '03 - Deuda o expedientes abiertos;04 - Auditoria documental';
+    plan.Criterio_Alerta__c = '03 - Deuda FCRE3;05 - Auditoria documental';
     update plan;
     Test.stopTest();
 
@@ -67,7 +64,7 @@ private class CasoAlertaPPHQueueableTest {
 
     System.assertEquals(1, casos.size());
     System.assertEquals(
-      '03 - Deuda o expedientes abiertos;04 - Auditoria documental',
+      '03 - Deuda FCRE3;05 - Auditoria documental',
       casos[0].Criterio_Alerta__c
     );
   }
@@ -88,14 +85,14 @@ private class CasoAlertaPPHQueueableTest {
       Tema__c = 'PPH',
       Status = 'Abierto',
       Capsula__c = 'MESA DE AYUDA',
-      Criterio_Alerta__c = '03 - Deuda o expedientes abiertos'
+      Criterio_Alerta__c = '03 - Deuda FCRE3'
     );
     insert caso;
     caso.Status = 'Cerrado';
     update caso;
 
     Test.startTest();
-    plan.Criterio_Alerta__c = '04 - Auditoria documental';
+    plan.Criterio_Alerta__c = '05 - Auditoria documental';
     update plan;
     Test.stopTest();
 
@@ -106,10 +103,7 @@ private class CasoAlertaPPHQueueableTest {
     ];
 
     System.assertEquals('Cerrado', caso.Status);
-    System.assertEquals(
-      '03 - Deuda o expedientes abiertos',
-      caso.Criterio_Alerta__c
-    );
+    System.assertEquals('03 - Deuda FCRE3', caso.Criterio_Alerta__c);
   }
 
   @IsTest
