@@ -1,7 +1,7 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8" ?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Fecha_Primera_Apertura__c</fullName>
-    <label>Primera apertura</label>
+    <label>Primera vez que lo vio</label>
     <required>false</required>
     <trackTrending>false</trackTrending>
     <type>DateTime</type>

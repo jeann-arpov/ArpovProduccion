@@ -1,6 +1,10 @@
 public with sharing class PlanDeSiembraTriggerHandler extends TriggerHandler {
   public override void afterInsert() {
     marcarCuentaGranariaAdherida((List<Plan_de_Siembra__c>) Trigger.new, null);
+    encolarSincronizacionCasoAlerta(
+      (List<Plan_de_Siembra__c>) Trigger.new,
+      null
+    );
   }
 
   public override void beforeUpdate() {
@@ -16,6 +20,10 @@ public with sharing class PlanDeSiembraTriggerHandler extends TriggerHandler {
       (Map<Id, Plan_de_Siembra__c>) Trigger.oldMap
     );
     notificarResultadoAlProductor(
+      (List<Plan_de_Siembra__c>) Trigger.new,
+      (Map<Id, Plan_de_Siembra__c>) Trigger.oldMap
+    );
+    encolarSincronizacionCasoAlerta(
       (List<Plan_de_Siembra__c>) Trigger.new,
       (Map<Id, Plan_de_Siembra__c>) Trigger.oldMap
     );
@@ -124,6 +132,31 @@ public with sharing class PlanDeSiembraTriggerHandler extends TriggerHandler {
     }
   }
 
+  private static void encolarSincronizacionCasoAlerta(
+    List<Plan_de_Siembra__c> planes,
+    Map<Id, Plan_de_Siembra__c> oldMap
+  ) {
+    Set<Id> planIds = new Set<Id>();
+    for (Plan_de_Siembra__c plan : planes) {
+      String criterioNuevo = plan.Criterio_Alerta__c == null
+        ? ''
+        : plan.Criterio_Alerta__c;
+      Plan_de_Siembra__c anterior = oldMap == null ? null : oldMap.get(plan.Id);
+      String criterioAnterior = anterior == null ||
+        anterior.Criterio_Alerta__c == null
+        ? ''
+        : anterior.Criterio_Alerta__c;
+
+      if (criterioNuevo != criterioAnterior) {
+        planIds.add(plan.Id);
+      }
+    }
+
+    if (!planIds.isEmpty()) {
+      System.enqueueJob(new CasoAlertaPPHQueueable(new List<Id>(planIds)));
+    }
+  }
+
   private static void notificarResultadoAlProductor(
     List<Plan_de_Siembra__c> planes,
     Map<Id, Plan_de_Siembra__c> oldMap
@@ -164,7 +197,7 @@ public with sharing class PlanDeSiembraTriggerHandler extends TriggerHandler {
 
     Map<Id, Account> productores = new Map<Id, Account>(
       [
-        SELECT Id, Direccion_de_Correo_electronico_del_CUIT__c
+        SELECT Id, Direccion_de_Correo_electronico_del_CUIT__c, N_CUIT__c
         FROM Account
         WHERE Id IN :productorIds
       ]
@@ -182,38 +215,42 @@ public with sharing class PlanDeSiembraTriggerHandler extends TriggerHandler {
       }
     }
 
-    List<Messaging.SingleEmailMessage> mails = new List<Messaging.SingleEmailMessage>();
+    List<PPH_NotificacionService.Envio> envios = new List<PPH_NotificacionService.Envio>();
 
     for (Plan_de_Siembra__c plan : planesAprobados) {
       Account productor = productores.get(plan.Productor__c);
-      Messaging.SingleEmailMessage mail = PPH_NotificacionService.buildTemplateMail(
+      PPH_NotificacionService.Envio envio = PPH_NotificacionService.crearEnvio(
         'PPH_Aprobado',
-        plan.Id,
+        'Adherido',
+        plan,
         contactoPorProductor.get(plan.Productor__c),
         productor != null
           ? productor.Direccion_de_Correo_electronico_del_CUIT__c
-          : null
+          : null,
+        productor != null ? productor.N_CUIT__c : null
       );
-      if (mail != null) {
-        mails.add(mail);
+      if (envio != null) {
+        envios.add(envio);
       }
     }
 
     for (Plan_de_Siembra__c plan : planesRechazados) {
       Account productor = productores.get(plan.Productor__c);
-      Messaging.SingleEmailMessage mail = PPH_NotificacionService.buildTemplateMail(
+      PPH_NotificacionService.Envio envio = PPH_NotificacionService.crearEnvio(
         'PPH_Rechazado',
-        plan.Id,
+        'Rechazado',
+        plan,
         contactoPorProductor.get(plan.Productor__c),
         productor != null
           ? productor.Direccion_de_Correo_electronico_del_CUIT__c
-          : null
+          : null,
+        productor != null ? productor.N_CUIT__c : null
       );
-      if (mail != null) {
-        mails.add(mail);
+      if (envio != null) {
+        envios.add(envio);
       }
     }
 
-    PPH_NotificacionService.send(mails);
+    PPH_NotificacionService.send(envios);
   }
 }
