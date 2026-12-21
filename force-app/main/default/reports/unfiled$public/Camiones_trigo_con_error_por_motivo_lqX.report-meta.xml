@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <columns>
+        <field>CUST_NAME</field>
+    </columns>
+    <columns>
+        <field>Movimiento_BolsaTech__c.Codigo_de_Muestra__c</field>
+    </columns>
+    <columns>
+        <field>Movimiento_BolsaTech__c.CUIT_Titular__c</field>
+    </columns>
+    <columns>
+        <field>Movimiento_BolsaTech__c.CTG__c</field>
+    </columns>
+    <filter>
+        <criteriaItems>
+            <column>Movimiento_BolsaTech__c.Cultivo_Varietal__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>true</isUnlocked>
+            <operator>equals</operator>
+            <value>1</value>
+        </criteriaItems>
+        <criteriaItems>
+            <column>Movimiento_BolsaTech__c.Estado__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>true</isUnlocked>
+            <operator>equals</operator>
+            <value>Con error</value>
+        </criteriaItems>
+    </filter>
+    <format>Summary</format>
+    <groupingsDown>
+        <dateGranularity>Day</dateGranularity>
+        <field>Movimiento_BolsaTech__c.Resultado__c</field>
+        <sortOrder>Asc</sortOrder>
+    </groupingsDown>
+    <name>Camiones trigo con error por motivo</name>
+    <params>
+        <name>co</name>
+        <value>1</value>
+    </params>
+    <reportType>CustomEntity$Movimiento_BolsaTech__c</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <showGrandTotal>true</showGrandTotal>
+    <showSubTotals>false</showSubTotals>
+    <timeFrameFilter>
+        <dateColumn>Movimiento_BolsaTech__c.Fecha_Analisis__c</dateColumn>
+        <interval>INTERVAL_CUSTOM</interval>
+    </timeFrameFilter>
+</Report>

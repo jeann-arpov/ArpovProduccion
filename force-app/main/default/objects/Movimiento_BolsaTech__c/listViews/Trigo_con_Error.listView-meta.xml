@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ListView xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Trigo_con_Error</fullName>
+    <columns>Estado_Resultado__c</columns>
+    <columns>NAME</columns>
+    <columns>CTG__c</columns>
+    <columns>Codigo_de_Muestra__c</columns>
+    <columns>CUIT_Titular__c</columns>
+    <columns>Ingesta__c</columns>
+    <columns>Resultado__c</columns>
+    <filterScope>Everything</filterScope>
+    <filters>
+        <field>Cultivo_Varietal__c</field>
+        <operation>equals</operation>
+        <value>1</value>
+    </filters>
+    <filters>
+        <field>Estado__c</field>
+        <operation>equals</operation>
+        <value>Con error</value>
+    </filters>
+    <label>Trigo con error</label>
+</ListView>
