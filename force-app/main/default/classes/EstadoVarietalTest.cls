@@ -77,8 +77,16 @@ private class EstadoVarietalTest {
       EstadoVarietal.acreditaCredito('Compra HT', 'Cobrada')
     );
     System.assertEquals(
-      true,
+      false,
       EstadoVarietal.acreditaCredito('Compra HT', 'Recibida')
+    );
+    System.assertEquals(
+      false,
+      EstadoVarietal.acreditaCredito('Compra HT', 'Acreditada')
+    );
+    System.assertEquals(
+      false,
+      EstadoVarietal.acreditaCredito('Compra HT', 'Reacreditada')
     );
     System.assertEquals(
       false,
