@@ -60,9 +60,7 @@ trigger CuentaGranariaVarietalCreditoTrigger on Hectareas_Tecnologicas__c(
     if (Trigger.isInsert || Trigger.isUpdate || Trigger.isUndelete) {
       if (
         ht.Campania__c == null &&
-        (ht.Origen__c == 'Compra HT' ||
-        ht.Origen__c == 'Compra SF') &&
-        EstadoVarietal.acreditaCompra(ht.Origen__c, ht.Etapa__c)
+        EstadoVarietal.acreditaCredito(ht.Origen__c, ht.Etapa__c)
       ) {
         htsSinCampania.add(ht.Id);
         continue;
@@ -79,17 +77,29 @@ trigger CuentaGranariaVarietalCreditoTrigger on Hectareas_Tecnologicas__c(
     }
   }
   if (!htsSinCampania.isEmpty()) {
-    CuentaGranariaVarietalCreditoService.programarCompletarCampania(
-      htsSinCampania
-    );
+    if (CuentaGranariaVarietalCreditoService.estaDiferido()) {
+      CuentaGranariaVarietalCreditoService.anotarHtsSinCampania(htsSinCampania);
+    } else {
+      CuentaGranariaVarietalCreditoService.programarCompletarCampania(
+        htsSinCampania
+      );
+    }
   }
 
   for (String clave : claves) {
     List<String> partes = clave.split('\\|');
-    CuentaGranariaVarietalCreditoService.recalcularCreditos(
-      partes[0],
-      partes[1],
-      partes[2]
-    );
+    if (CuentaGranariaVarietalCreditoService.estaDiferido()) {
+      CuentaGranariaVarietalCreditoService.anotarClaveDiferida(
+        partes[0],
+        partes[1],
+        partes[2]
+      );
+    } else {
+      CuentaGranariaVarietalCreditoService.recalcularCreditos(
+        partes[0],
+        partes[1],
+        partes[2]
+      );
+    }
   }
 }

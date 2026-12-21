@@ -9,7 +9,7 @@ export default class CuentaGranariaToneladasLista extends NavigationMixin(
   LightningElement
 ) {
   @api recordId; // ID de la Cuenta Granaria desde el contexto de la página
-  // trigo: solo en CG de trigo, con scroll y sin Compra HT. otros: el resto de cultivos, igual que prod.
+  // varietal (o trigo, compat): CG varietal, con scroll y sin Compra HT. otros: el resto.
   @api modo;
 
   toneladas = [];
@@ -85,19 +85,27 @@ export default class CuentaGranariaToneladasLista extends NavigationMixin(
 
   // Getters para formateo y condiciones
 
-  get esTrigo() {
-    return String(this.cuentaInfo?.cultivo || "").toUpperCase() === "TRIGO";
+  get esVarietal() {
+    const nombre = String(this.cuentaInfo?.cultivo || "")
+      .trim()
+      .toUpperCase();
+    return nombre === "TRIGO" || nombre === "CEBADA";
   }
 
-  get esModoTrigo() {
-    return this.modo === "trigo";
+  get esModoVarietal() {
+    return this.modo === "varietal" || this.modo === "trigo";
   }
 
   get visible() {
-    if (this.modo !== "trigo" && this.modo !== "otros") return true;
+    if (
+      this.modo !== "varietal" &&
+      this.modo !== "trigo" &&
+      this.modo !== "otros"
+    )
+      return true;
     if (this.isLoading) return false;
     if (this.error) return true;
-    return this.esModoTrigo ? this.esTrigo : !this.esTrigo;
+    return this.esModoVarietal ? this.esVarietal : !this.esVarietal;
   }
 
   get campaniaTexto() {
@@ -105,18 +113,20 @@ export default class CuentaGranariaToneladasLista extends NavigationMixin(
   }
 
   get tecnologiaTexto() {
-    if (this.esModoTrigo && this.cuentaInfo?.tecnologiaEtiqueta) {
+    if (this.esModoVarietal && this.cuentaInfo?.tecnologiaEtiqueta) {
       return this.cuentaInfo.tecnologiaEtiqueta;
     }
     return this.cuentaInfo?.tecnologia;
   }
 
   get contenedorClass() {
-    return this.esModoTrigo ? "table-container con-scroll" : "table-container";
+    return this.esModoVarietal
+      ? "table-container con-scroll"
+      : "table-container";
   }
 
   get muestraCompraHT() {
-    return !this.esCompraHT && !this.esModoTrigo;
+    return !this.esCompraHT && !this.esModoVarietal;
   }
 
   get hasData() {

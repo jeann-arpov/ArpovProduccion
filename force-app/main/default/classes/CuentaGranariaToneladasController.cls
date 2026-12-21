@@ -607,7 +607,8 @@ public with sharing class CuentaGranariaToneladasController {
     List<OrigenAcum> creditos = ordenarOrigenes(
       acumular(
         Database.query(
-          base + ' AND Cantidad_con_Signo__c >= 0 GROUP BY Origen__c'
+          base +
+          ' AND (Cantidad_con_Signo__c >= 0 OR Origen__c IN :ORIGENES_CREDITO_CON_SIGNO) GROUP BY Origen__c'
         ),
         TIPO_CREDITO
       )
@@ -615,7 +616,8 @@ public with sharing class CuentaGranariaToneladasController {
     List<OrigenAcum> debitos = ordenarOrigenes(
       acumular(
         Database.query(
-          base + ' AND Cantidad_con_Signo__c < 0 GROUP BY Origen__c'
+          base +
+          ' AND Cantidad_con_Signo__c < 0 AND Origen__c NOT IN :ORIGENES_CREDITO_CON_SIGNO GROUP BY Origen__c'
         ),
         TIPO_DEBITO
       )
@@ -636,9 +638,9 @@ public with sharing class CuentaGranariaToneladasController {
       origenes.add(acum.toMap());
     }
 
-    Boolean esTrigo =
-      cuenta.Cultivo__r != null &&
-      cuenta.Cultivo__r.Name == 'TRIGO';
+    Boolean esVarietal = esCultivoVarietal(
+      cuenta.Cultivo__r != null ? cuenta.Cultivo__r.Name : null
+    );
     String variedadNombre = null;
     if (variedadId != null) {
       for (Variedad__c v : [
@@ -657,8 +659,9 @@ public with sharing class CuentaGranariaToneladasController {
       'debito' => debito,
       'saldo' => credito + debito,
       'movimientos' => movimientos,
-      'esTrigo' => esTrigo,
-      'variedades' => esTrigo && variedadId == null
+      'esTrigo' => esVarietal,
+      'esVarietal' => esVarietal,
+      'variedades' => esVarietal && variedadId == null
         ? resumirVariedades(cuentaGranariaId)
         : new List<Map<String, Object>>(),
       'variedadNombre' => variedadNombre,
@@ -668,6 +671,7 @@ public with sharing class CuentaGranariaToneladasController {
 
   private static final String TIPO_CREDITO = 'credito';
   private static final String TIPO_DEBITO = 'debito';
+  private static final Set<String> ORIGENES_CREDITO_CON_SIGNO = EstadoVarietal.ORIGENES_CREDITO_CON_SIGNO;
 
   private static Map<String, OrigenAcum> acumular(
     List<AggregateResult> filas,
@@ -919,9 +923,9 @@ public with sharing class CuentaGranariaToneladasController {
     }
 
     Cuenta_Granaria__c cuenta = consultarCuenta(cuentaGranariaId);
-    Boolean trigo =
-      cuenta.Cultivo__r != null &&
-      cuenta.Cultivo__r.Name == 'TRIGO';
+    Boolean trigo = esCultivoVarietal(
+      cuenta.Cultivo__r != null ? cuenta.Cultivo__r.Name : null
+    );
     String campos =
       'SELECT Name, Origen__c, Etapa__c, CreatedDate, Cantidad_con_Signo__c' +
       (trigo ? ', Variedad__r.Name' : '');
@@ -1150,9 +1154,12 @@ public with sharing class CuentaGranariaToneladasController {
     Id variedadId
   ) {
     if (tipo == TIPO_CREDITO) {
-      filtros.add('Cantidad_con_Signo__c >= 0');
+      filtros.add(
+        '(Cantidad_con_Signo__c >= 0 OR Origen__c IN :ORIGENES_CREDITO_CON_SIGNO)'
+      );
     } else if (tipo == TIPO_DEBITO) {
       filtros.add('Cantidad_con_Signo__c < 0');
+      filtros.add('Origen__c NOT IN :ORIGENES_CREDITO_CON_SIGNO');
     }
     if (variedadId != null) {
       filtros.add('Variedad__c = :variedadId');
@@ -1183,6 +1190,18 @@ public with sharing class CuentaGranariaToneladasController {
       return '"' + texto.replace('"', '""') + '"';
     }
     return texto;
+  }
+
+  private static Boolean esCultivoVarietal(String nombre) {
+    if (String.isBlank(nombre)) {
+      return false;
+    }
+    String n = nombre.trim().toUpperCase();
+    if (n == 'CEBADA') {
+      return true;
+    }
+    return CuentaGranariaVarietalCreditoService.obtenerCultivosVarietales()
+      .contains(n);
   }
 
   private class OrigenAcum {

@@ -286,6 +286,11 @@ private class CuentaGranariaVarietalTest {
       LIMIT 1
     ];
     CuentaGranaria.usarCreditoVarietalGuardado = true;
+    delete [
+      SELECT Id
+      FROM Detalle_Variedad_CG__c
+      WHERE Cuenta_Granaria__c = :cg.Id
+    ];
 
     insert new List<Detalle_Variedad_CG__c>{
       new Detalle_Variedad_CG__c(
@@ -413,6 +418,134 @@ private class CuentaGranariaVarietalTest {
       creditoSf.fecha,
       'No usa Fecha Inicio de la vigencia'
     );
+  }
+
+  @isTest
+  static void semillaOriginalYPreBasicaRestanNcEnCredito() {
+    Account productor = [
+      SELECT Id, Name, N_CUIT__c
+      FROM Account
+      WHERE Name = 'productor'
+      ORDER BY CreatedDate DESC
+      LIMIT 1
+    ];
+    CrearCompraController.acc = productor;
+    Campana_Agricola__c campana = [
+      SELECT Id
+      FROM Campana_Agricola__c
+      WHERE Z9_Clave_Unica__c = 'CGV-TRIGO-2025'
+      LIMIT 1
+    ];
+    Cuenta_Granaria__c cg = [
+      SELECT Id
+      FROM Cuenta_Granaria__c
+      WHERE Campania__c = :campana.Id
+      LIMIT 1
+    ];
+    Cultivo__c cultivo = [
+      SELECT Id
+      FROM Cultivo__c
+      WHERE Name = 'TRIGO'
+      LIMIT 1
+    ];
+    Variedad__c base = [
+      SELECT Obtentor_Comercializa__c
+      FROM Variedad__c
+      WHERE Name = 'Catalpa CGV'
+      LIMIT 1
+    ];
+    Variedad__c variedad = variedad(
+      'Semilla 428 CGV',
+      base.Obtentor_Comercializa__c
+    );
+    insert variedad;
+
+    Tonelada__c cancelada = tonelada(
+      productor,
+      cultivo,
+      campana,
+      cg,
+      variedad,
+      'Semilla Original',
+      50,
+      1
+    );
+    cancelada.Etapa__c = 'Cancelada por NC';
+    insert new List<Tonelada__c>{
+      tonelada(
+        productor,
+        cultivo,
+        campana,
+        cg,
+        variedad,
+        'Semilla Original',
+        10,
+        1
+      ),
+      tonelada(
+        productor,
+        cultivo,
+        campana,
+        cg,
+        variedad,
+        'Semilla Pre Básica',
+        6,
+        1
+      ),
+      tonelada(
+        productor,
+        cultivo,
+        campana,
+        cg,
+        variedad,
+        'Semilla Original',
+        4,
+        -1
+      ),
+      cancelada
+    };
+
+    CuentaGranaria.usarCreditoVarietalGuardado = false;
+    Test.startTest();
+    CuentaGranaria.ResumenVarietal resumen = CuentaGranaria.getResumenVarietal(
+      campana.Id,
+      'RR1/RR2 - BT/Convencional'
+    );
+    CuentaGranaria.DetalleVariedad detalle = CuentaGranaria.getDetalleVarietal(
+      campana.Id,
+      variedad.Id,
+      'RR1/RR2 - BT/Convencional'
+    );
+    Test.stopTest();
+
+    CuentaGranaria.VariedadPortal portal;
+    for (CuentaGranaria.MarcaPortal marca : resumen.marcas) {
+      for (CuentaGranaria.VariedadPortal item : marca.variedades) {
+        if (item.nombre == 'Semilla 428 CGV') {
+          portal = item;
+        }
+      }
+    }
+    System.assertNotEquals(
+      null,
+      portal,
+      'La variedad debe aparecer en la Plataforma'
+    );
+    System.assertEquals(
+      62,
+      portal.credito,
+      'Crédito = SO (10) + SPB (6) + original Cancelada por NC (50) - NC Aplicada (4)'
+    );
+    System.assertEquals(
+      0,
+      portal.debito,
+      'La NC resta en crédito, no en débito'
+    );
+    System.assertEquals(62, portal.saldo);
+
+    System.assertEquals(62, detalle.credito);
+    System.assertEquals(0, detalle.debito);
+    System.assertEquals(62, detalle.saldo);
   }
 
   @isTest

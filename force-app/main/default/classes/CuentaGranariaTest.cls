@@ -53,6 +53,8 @@ public class CuentaGranariaTest {
     Map<String, Object> result = CuentaGranaria.getLoadData();
     System.assertNotEquals(null, result);
     System.assert(result.containsKey('cultivos'));
+    System.assert(result.containsKey('cultivosVarietales'));
+    System.assertNotEquals(null, result.get('cultivosVarietales'));
   }
 
   @isTest

@@ -7,19 +7,14 @@
  * queda como la suma del crédito de sus sub-cuentas. Recomendado para volúmenes altos.
  */
 public with sharing class RecalcularCreditoVarietalBulkBatch implements Database.Batchable<SObject>, Database.Stateful {
-  private static final String ORIGEN_COMPRA_SF = 'Compra SF';
-  private static final String ORIGEN_COMPRA_HT = 'Compra HT';
+  private static final String ORIGEN_COMPRA_SF = EstadoVarietal.ORIGEN_COMPRA_SF;
+  private static final String ORIGEN_COMPRA_HT = EstadoVarietal.ORIGEN_COMPRA_HT;
   private static final String TIPO_COMPRA_FUTURA = 'Futura';
-  private static final Set<String> ORIGENES_CREDITO = new Set<String>{
-    ORIGEN_COMPRA_SF,
-    ORIGEN_COMPRA_HT
-  };
-  private static final Set<String> ETAPAS_VARIETALES = new Set<String>{
-    'Cobrada',
-    'Acreditada',
-    'Reacreditada',
-    'Recibida'
-  };
+  // SE-428: reglas centralizadas en EstadoVarietal.
+  private static final Set<String> ORIGENES_CREDITO = EstadoVarietal.ORIGENES_CREDITO;
+  private static final Set<String> ORIGENES_SIN_PENDIENTE = EstadoVarietal.ORIGENES_SIN_PENDIENTE;
+  private static final Set<String> ORIGENES_CREDITO_CON_SIGNO = EstadoVarietal.ORIGENES_CREDITO_CON_SIGNO;
+  private static final Set<String> ETAPAS_VARIETALES = EstadoVarietal.ETAPAS_CREDITO_COMPRA;
 
   private Integer cuentasProcesadas = 0;
   private Integer errores = 0;
@@ -89,7 +84,12 @@ public with sharing class RecalcularCreditoVarietalBulkBatch implements Database
         AND Cultivo__c IN :cultivoIds
         AND Origen__c IN :ORIGENES_CREDITO
         AND ((Origen__c = :ORIGEN_COMPRA_SF
-        AND Etapa__c != 'Pendiente')
+        AND Etapa__c != 'Pendiente'
+        AND Cantidad_con_Signo__c > 0
+        AND Fecha_Inicio__c <= TODAY)
+        OR (Origen__c IN :ORIGENES_CREDITO_CON_SIGNO
+        AND Etapa__c != 'Pendiente'
+        AND Fecha_Inicio__c <= TODAY)
         OR (Origen__c = :ORIGEN_COMPRA_HT
         AND Etapa__c IN :ETAPAS_VARIETALES
         AND (HT_Id__r.Linea_de_Compra_HT__r.Tipo_de_Compra__c != :TIPO_COMPRA_FUTURA

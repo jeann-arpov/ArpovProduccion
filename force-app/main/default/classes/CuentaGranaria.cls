@@ -136,7 +136,10 @@ public without sharing class CuentaGranaria {
           Fecha_Vencimiento_Tonelada__c
         FROM Cultivo__c
         WHERE Sembra_Evolucion__c = TRUE
-      ]
+      ],
+      'cultivosVarietales' => new List<String>(
+        CuentaGranariaVarietalCreditoService.obtenerCultivosVarietales()
+      )
     };
   }
 
@@ -529,7 +532,7 @@ public without sharing class CuentaGranaria {
       'FROM Tonelada__c WHERE Productor__c = :productorId AND Campania__c = :campaniaId ' +
       'AND Variedad__c = :variedadId AND Cultivo__r.Name = \'TRIGO\' ' +
       'AND Fecha_Inicio__c <= TODAY AND Etapa__c != \'Pendiente\' ' +
-      'AND Origen__c IN (\'Compra SF\', \'Compra HT\', \'Cesión HT\', \'BolsaTech\', \'Escáner varietal\') ';
+      'AND Origen__c IN (\'Compra SF\', \'Compra HT\', \'Cesión HT\', \'BolsaTech\', \'Escáner varietal\', \'Semilla Original\', \'Semilla Pre Básica\') ';
     if (!bios.isEmpty()) {
       consulta += 'AND Biotecnologia__c IN :bios ';
     }
@@ -554,6 +557,17 @@ public without sharing class CuentaGranaria {
         if (toneladas < 0) {
           detalle.totalDebitado += -toneladas;
         }
+      } else if (
+        EstadoVarietal.ORIGENES_CREDITO_CON_SIGNO.contains(tn.Origen__c)
+      ) {
+        // SE-428: Semilla Original / Pre Básica restan la NC en el crédito.
+        MovimientoPortal credito = movimientoCredito(
+          fechaCredito(tn),
+          tn.Origen__c,
+          toneladas
+        );
+        detalle.creditos.add(credito);
+        detalle.totalCreditos += toneladas;
       } else if (toneladas < 0) {
         // Cesión saliente u otra anulación: débito, no crédito (SE-350).
         MovimientoPortal debito = movimientoCredito(
@@ -700,7 +714,7 @@ public without sharing class CuentaGranaria {
       'FROM Tonelada__c WHERE Productor__c = :productorId AND Campania__c = :campaniaId ' +
       'AND Cultivo__r.Name = \'TRIGO\' AND Variedad__c != null ' +
       'AND Fecha_Inicio__c <= TODAY AND Etapa__c != \'Pendiente\' ' +
-      'AND Origen__c IN (\'Compra SF\', \'Compra HT\', \'Cesión HT\', \'BolsaTech\', \'Escáner varietal\') ';
+      'AND Origen__c IN (\'Compra SF\', \'Compra HT\', \'Cesión HT\', \'BolsaTech\', \'Escáner varietal\', \'Semilla Original\', \'Semilla Pre Básica\') ';
     if (variedadId != null) {
       base += 'AND Variedad__c = :variedadId ';
     }
@@ -769,7 +783,7 @@ public without sharing class CuentaGranaria {
       'FROM Tonelada__c WHERE Productor__c = :productorId AND Campania__c = :campaniaId ' +
       'AND Cultivo__r.Name = \'TRIGO\' AND Variedad__c != null ' +
       'AND Fecha_Inicio__c <= TODAY AND Etapa__c != \'Pendiente\' ' +
-      'AND Origen__c IN (\'Compra SF\', \'Compra HT\', \'Cesión HT\', \'BolsaTech\', \'Escáner varietal\') ';
+      'AND Origen__c IN (\'Compra SF\', \'Compra HT\', \'Cesión HT\', \'BolsaTech\', \'Escáner varietal\', \'Semilla Original\', \'Semilla Pre Básica\') ';
     if (variedadId != null) {
       movs += 'AND Variedad__c = :variedadId ';
     }
@@ -788,7 +802,10 @@ public without sharing class CuentaGranaria {
       actual.entregas += toneladas < 0 ? -toneladas : toneladas;
     }
     String debitos =
-      movs + 'AND Cantidad_con_Signo__c < 0 GROUP BY Variedad__c, Origen__c';
+      movs +
+      'AND Cantidad_con_Signo__c < 0 ' +
+      'AND Origen__c NOT IN (\'Semilla Original\', \'Semilla Pre Básica\') ' +
+      'GROUP BY Variedad__c, Origen__c';
     for (AggregateResult fila : Database.query(debitos)) {
       Id idVariedad = (Id) fila.get('variedadId');
       VariedadPortal actual = variedadPortal(porVariedad, idVariedad);
@@ -961,6 +978,9 @@ public without sharing class CuentaGranaria {
       if (EstadoVarietal.esEntrega(origen)) {
         actual.entregas += toneladas < 0 ? -toneladas : toneladas;
         actual.debito += -toneladas;
+      } else if (EstadoVarietal.ORIGENES_CREDITO_CON_SIGNO.contains(origen)) {
+        // SE-428: Semilla Original / Pre Básica suman con signo (la NC resta crédito).
+        actual.credito += toneladas;
       } else if (toneladas < 0) {
         // Cesión saliente y anulaciones: débito, no acreditado negativo (SE-350 / SE-157).
         actual.debito += -toneladas;

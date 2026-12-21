@@ -12,11 +12,34 @@ public inherited sharing class EstadoVarietal {
     'Escáner varietal'
   };
 
-  // SE-392 CP-01: el crédito de Compra HT/SF cuenta solo Cobrada (y equivalentes).
-  public static final Set<String> ORIGENES_COMPRA = new Set<String>{
-    'Compra HT',
-    'Compra SF'
+  // SE-428: única fuente de verdad del crédito varietal.
+  public static final String ORIGEN_COMPRA_HT = 'Compra HT';
+  public static final String ORIGEN_COMPRA_SF = 'Compra SF';
+  public static final String ORIGEN_SEMILLA_ORIGINAL = 'Semilla Original';
+  public static final String ORIGEN_SEMILLA_PRE_BASICA = 'Semilla Pre Básica';
+
+  // Orígenes que acreditan crédito varietal.
+  public static final Set<String> ORIGENES_CREDITO = new Set<String>{
+    ORIGEN_COMPRA_HT,
+    ORIGEN_COMPRA_SF,
+    ORIGEN_SEMILLA_ORIGINAL,
+    ORIGEN_SEMILLA_PRE_BASICA
   };
+
+  // Regla Compra SF: todas las etapas menos Pendiente (positivas en crédito; negativas en débito SE-413).
+  public static final Set<String> ORIGENES_SIN_PENDIENTE = new Set<String>{
+    ORIGEN_COMPRA_SF,
+    ORIGEN_SEMILLA_ORIGINAL,
+    ORIGEN_SEMILLA_PRE_BASICA
+  };
+
+  // SE-428: Semilla Original y Pre Básica restan la NC en el crédito (suma con signo).
+  public static final Set<String> ORIGENES_CREDITO_CON_SIGNO = new Set<String>{
+    ORIGEN_SEMILLA_ORIGINAL,
+    ORIGEN_SEMILLA_PRE_BASICA
+  };
+
+  // Compra HT: solo estas etapas.
   public static final Set<String> ETAPAS_CREDITO_COMPRA = new Set<String>{
     'Cobrada',
     'Acreditada',
@@ -86,6 +109,19 @@ public inherited sharing class EstadoVarietal {
       return true;
     }
     return etapa != null && ETAPAS_CREDITO_COMPRA.contains(etapa);
+  }
+
+  // SE-428: regla de crédito varietal centralizada (sync, batch y trigger).
+  // La NC es la tonelada 'Aplicada' (con Signo -1): resta con signo.
+  // Para Semilla Original / Pre Básica la original 'Cancelada por NC' suma.
+  public static Boolean acreditaCredito(String origen, String etapa) {
+    if (origen == ORIGEN_COMPRA_HT) {
+      return etapa != null && ETAPAS_CREDITO_COMPRA.contains(etapa);
+    }
+    if (ORIGENES_SIN_PENDIENTE.contains(origen)) {
+      return etapa != null && etapa != 'Pendiente';
+    }
+    return false;
   }
 
   // Mismo umbral que usa el expediente de negativos (Configuracion_Varietal__mdt.Umbral_Apertura_Expediente__c).

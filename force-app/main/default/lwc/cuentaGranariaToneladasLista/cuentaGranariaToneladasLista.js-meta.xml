@@ -4,7 +4,7 @@
     <isExposed>true</isExposed>
     <masterLabel>Lista de Toneladas de Cuenta Granaria</masterLabel>
     <description
-  >Lista las toneladas de una Cuenta Granaria. Modo trigo: solo CG de trigo, con scroll. Modo otros: el resto de cultivos, como en producción.</description>
+  >Lista las toneladas de una Cuenta Granaria. Modo varietal: CG de trigo/cebada, con scroll. Modo otros: el resto de cultivos, como en producción.</description>
     <targets>
         <target>lightning__RecordPage</target>
     </targets>
@@ -14,8 +14,8 @@
         name="modo"
         type="String"
         label="Modo"
-        datasource="trigo,otros"
-        description="trigo: solo CG de trigo, con scroll. otros: CG de otros cultivos, como en producción."
+        datasource="varietal,trigo,otros"
+        description="varietal: CG de trigo/cebada, con scroll. trigo: alias de varietal. otros: resto de cultivos."
       />
             <objects>
                 <object>Cuenta_Granaria__c</object>

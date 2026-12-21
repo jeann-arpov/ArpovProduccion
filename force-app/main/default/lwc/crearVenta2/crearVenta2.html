@@ -132,9 +132,27 @@
                     <label>PRODUCTOR</label>
                     <div>{productorNombre}</div>
                 </div>
+                <div class="info-card" if:true={mostrarVentaOriginal}>
+                    <label>VENTA ORIGINAL</label>
+                    <div>{ventaOriginalName}</div>
+                </div>
                 <div class="info-card">
                     <label>CUIT NRO.</label>
                     <div>{cuit}</div>
+                </div>
+                <div class="info-card" if:true={comercioNombre}>
+                    <label>COMERCIO</label>
+                    <div>{comercioNombre}</div>
+                </div>
+                <div class="info-card">
+                    <label>ESTADO</label>
+                    <div class="badge-estado-venta {estadoVentaClass}">{estadoVenta}</div>
+                </div>
+                <div class="info-card" if:true={mostrarColumnaTipoNC}>
+                    <label>TIPO NC</label>
+                    <div class="badge-tipo-nc {tipoNotaCreditoClass}">
+                        {tipoNotaCredito}
+                    </div>
                 </div>
             </div>
             <!-- <div class="boton-comercial">
@@ -146,9 +164,92 @@
             </div> -->
         </div>
 
+        <!-- ===== NOTAS DE CRÉDITO RELACIONADAS ===== -->
+        <div if:true={mostrarNCRelacionadas} class="nc-relacionadas-container slds-m-bottom_medium">
+            <div class="slds-notice slds-notice_info">
+                <div class="slds-notice__content">
+                    <div class="slds-grid slds-grid_vertical-align-center">
+                        <div class="slds-col">
+                            <strong>Notas de Crédito Relacionadas</strong>
+                        </div>
+                    </div>
+                    <table class="nc-relacionadas-table">
+                        <thead>
+                            <tr>
+                                <th>NC</th>
+                                <th>Tipo</th>
+                                <th>Estado</th>
+                                <th>Fecha</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template for:each={ncRelacionadas} for:item="nc">
+                                <tr key={nc.id}>
+                                    <td>{nc.name}</td>
+                                    <td>{nc.tipoLabel}</td>
+                                    <td><span class="estado-badge estado-{nc.estadoClass}">{nc.estado}</span></td>
+                                    <td>{nc.fecha}</td>
+                                    <td>
+                                        <lightning-button label="Ver" variant="base" class="btn-ver-nc" data-id={nc.id} onclick={navegarANotaCredito}></lightning-button>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
         <!-- Card de variedades -->
         <div class="variedades-card">
             <!-- Header de tabla -->
+            <!-- ===== MODO NOTA DE CRÉDITO: layout lightning-layout ===== -->
+            <template if:true={mostrarCamposNotaCredito}>
+                <div class="variedades-nc">
+                    <lightning-layout vertical-align="center" class="nc-header-row slds-m-bottom_medium slds-text-align_center">
+                        <lightning-layout-item size="1" padding="horizontal-small"><b>Variedad</b></lightning-layout-item>
+                        <lightning-layout-item size="2" padding="horizontal-small"><b>Tipo de HT según Momento</b></lightning-layout-item>
+                        <lightning-layout-item size="1" padding="horizontal-small"><b>Fecha de Conversión</b></lightning-layout-item>
+                        <lightning-layout-item size="1" padding="horizontal-small"><b>Cantidad HT</b></lightning-layout-item>
+                        <lightning-layout-item size="1" padding="horizontal-small"><b>Precio Unit. (USD)</b></lightning-layout-item>
+                        <lightning-layout-item size="1" padding="horizontal-small"><b>Total (USD)</b></lightning-layout-item>
+                        <lightning-layout-item size="1" padding="horizontal-small"><b>Estado</b></lightning-layout-item>
+                        <lightning-layout-item size="1" padding="horizontal-small"><b>Licencia</b></lightning-layout-item>
+                        <lightning-layout-item if:true={modoNotaCreditoPrecio} size="1" padding="horizontal-small"><b>Nuevo Precio</b></lightning-layout-item>
+                        <lightning-layout-item if:true={modoNotaCreditoCantidad} size="1" padding="horizontal-small"><b>Nueva Cantidad</b></lightning-layout-item>
+                        <lightning-layout-item size="1" padding="horizontal-small"><b>Observaciones</b></lightning-layout-item>
+                        <lightning-layout-item size="1" padding="horizontal-small"><b>Seleccionar</b></lightning-layout-item>
+                        <lightning-layout-item size="1" padding="horizontal-small"></lightning-layout-item>
+                    </lightning-layout>
+                    <template for:each={items} for:item="item" for:index="index">
+                        <div key={item.id} class="nc-row-wrapper">
+                            <c-crear-linea-venta-new3
+                                record={item.record}
+                                factura={item.factura}
+                                index={item.id}
+                                price-book-entries={variedades}
+                                cultivo-seleccionado={cultivoNombre}
+                                modo-nota-credito-precio={modoNotaCreditoPrecio}
+                                modo-nota-credito-cantidad={modoNotaCreditoCantidad}
+                                onloadingchange={handleLoadingChange}
+                                ondelete={removeRow}
+                                onrecord={updateRecord}
+                                onsave={saveRow}
+                                onopenfactura={openFactura}
+                                ontipohtchange={handleTipoHtChange}
+                                oncheckboxchange={handleCheckboxChange}
+                                onpreciochange={handlePrecioChange}
+                                oncantidadchange={handleCantidadChange}
+                                onobservacioneschange={handleObservacionesChange}>
+                            </c-crear-linea-venta-new3>
+                        </div>
+                    </template>
+                </div>
+            </template>
+
+            <!-- ===== MODO NORMAL: CSS grid (original) ===== -->
+            <template if:false={mostrarCamposNotaCredito}>
             <div class="variedades">
                 <div class="tabla-grid tabla-grid-header tabla-grid-con-tipo">
                     <div class="col-header">
@@ -196,6 +297,7 @@
                     </template>
                 </template>
             </div>
+            </template>
 
             <!-- Botón agregar -->
             <template if:false={guardandoLineas}>
@@ -279,13 +381,37 @@
                                   label="Facturar">
                 </lightning-button>
 
-                 <!-- NUEVO BOTÓN: Nota de Crédito Total -->
-                <lightning-button if:true={puedeCrearNotaCredito}
+                <!-- MENÚ DESPLEGABLE DE NOTAS DE CRÉDITO -->
+                <div if:true={mostrarMenuNC} class="dropdown-nc-wrapper">
+                    <lightning-button-menu label="Notas de Crédito" variant="brand" class="nota-credito" onselect={handleNCMenuSelect}>
+                        <lightning-menu-item if:true={tieneNCTotal} value="NC_Total" label={labels.ncTotalButton}></lightning-menu-item>
+                        <lightning-menu-item if:true={tieneNCPrecio} value="NC_Precio" label={labels.ncButtonPrice}></lightning-menu-item>
+                        <lightning-menu-item if:true={tieneNCCantidad} value="NC_Cantidad" label={labels.ncButtonQuantity}></lightning-menu-item>
+                    </lightning-button-menu>
+                </div>
+
+                <lightning-button if:true={botonProcesarNCVisible}
                                   variant="brand"
-                                  onclick={crearNotaCreditoTotal}
-                                  class="slds-m-top_medium slds-m-left--medium nota-credito circle"
+                                  onclick={procesarNotaCreditoParcial}
+                                  class="slds-m-top_medium slds-m-left--medium procesar-nc circle"
                                   type="submit"
-                                  label="Nota de Crédito Total">
+                                  label={textoBotonProcesarNC}>
+                </lightning-button>
+
+                <lightning-button if:true={botonProcesarNCVisible}
+                                  variant="neutral"
+                                  onclick={cancelarNotaCredito}
+                                  class="slds-m-top_medium slds-m-left--medium cancelar-nc circle"
+                                  type="submit"
+                                  label={labels.ncButtonCancel}>
+                </lightning-button>
+
+                <lightning-button if:true={mostrarVentaOriginal}
+                                  variant="brand"
+                                  onclick={navegarAVentaOriginal}
+                                  class="slds-m-top_medium slds-m-left--medium new circle"
+                                  type="submit"
+                                  label="Volver a venta original">
                 </lightning-button>
 
                 <lightning-button if:true={puedeRealizarNueva}
@@ -590,6 +716,25 @@
                         disabled={isLoading}
                         class="slds-m-left_x-small">
                     </lightning-button>
+                </footer>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open"></div>
+    </template>
+
+    <!-- Modal Confirmación Nota de Crédito Total -->
+    <template if:true={showConfirmNCTotalModal}>
+        <section role="dialog" tabindex="-1" class="slds-modal slds-fade-in-open" aria-labelledby="modal-heading-confirm-nc" aria-modal="true">
+            <div class="slds-modal__container">
+                <header class="slds-modal__header">
+                    <h2 id="modal-heading-confirm-nc" class="slds-modal__title slds-hyphenate">{labels.ncConfirmModalTitle}</h2>
+                </header>
+                <div class="slds-modal__content slds-p-around_medium">
+                    <p>{labels.ncConfirmModalMessage}</p>
+                </div>
+                <footer class="slds-modal__footer">
+                    <lightning-button variant="neutral" label="Cancelar" title="Cancelar" onclick={cancelarNCTotal}></lightning-button>
+                    <lightning-button variant="brand" label={labels.ncConfirmModalConfirm} title={labels.ncConfirmModalConfirm} onclick={confirmarNCTotal} class="slds-m-left_x-small"></lightning-button>
                 </footer>
             </div>
         </section>

@@ -150,7 +150,7 @@
 
     <!-- Paso 3: Campaña -->
     <section class="cg-panel cg-camp-panel" if:true={showStep3Panel}>
-      <p class="cg-panel-sub" if:true={isTrigo}>
+      <p class="cg-panel-sub" if:true={isVarietal}>
         Podés ingresar a la campaña actual. Las campañas anteriores se
         regularizan con la Mesa de Ayuda.
       </p>
@@ -277,7 +277,7 @@
           </p>
         </aside>
       </div>
-      <div class="cg-panel-actions" if:false={isTrigo}>
+      <div class="cg-panel-actions" if:false={isVarietal}>
         <button
           type="button"
           class="cg-btn cg-btn-ghost"
@@ -298,12 +298,13 @@
       </button>
     </div>
 
-    <!-- Trigo: marcas y variedades. Soja y cebada siguen con el resumen por origen. -->
+    <!-- Cultivos varietales (trigo, cebada): marcas y variedades. Soja sigue con el resumen por origen. -->
     <template if:true={mostrarVarietal}>
       <div class={claseVarietal}>
         <c-cuenta-granaria-varietal
           campania-id={campanaSeleccionada}
           campania-label={campanaSeleccionadaPeriod}
+          cultivo-name={cultivoName}
           tecnologias={biotecnologia}
           subsistema={biotecnologiaLabel}
           es-pph={varietalEsPph}
