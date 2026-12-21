@@ -3,7 +3,7 @@
     <fullName>Ver_Archivo__c</fullName>
     <externalId>false</externalId>
     <formula
-  >IF(ISBLANK(Ingesta__c), "", HYPERLINK(IF(ISBLANK(Ingesta__r.Archivo_ContentDocumentId__c), "/lightning/r/Ingesta_MBT__c/" &amp; Ingesta__c &amp; "/view", "/lightning/r/ContentDocument/" &amp; Ingesta__r.Archivo_ContentDocumentId__c &amp; "/view"), "Ver archivo", "_blank"))</formula>
+  >IF(ISBLANK(Ingesta__c), "", HYPERLINK(IF(ISBLANK(Ingesta__r.Archivo_ContentDocumentId__c), "/lightning/r/Ingesta_MBT__c/" &amp; Ingesta__c &amp; "/view", "/lightning/r/ContentDocument/" &amp; Ingesta__r.Archivo_ContentDocumentId__c &amp; "/view"), Ingesta__r.Name, "_blank"))</formula>
     <label>Ver archivo</label>
     <required>false</required>
     <trackHistory>false</trackHistory>
