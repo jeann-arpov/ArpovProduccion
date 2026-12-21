@@ -3,6 +3,7 @@
     <fullName>Hash__c</fullName>
     <description
   >Hash SHA-256 del contenido del archivo. Permite registrar duplicados de hash.</description>
+    <externalId>true</externalId>
     <label>Hash</label>
     <length>64</length>
     <required>true</required>

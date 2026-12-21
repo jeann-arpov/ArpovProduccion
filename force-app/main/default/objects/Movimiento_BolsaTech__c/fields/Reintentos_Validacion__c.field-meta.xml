@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Reintentos_Validacion__c</fullName>
+    <defaultValue>0</defaultValue>
+    <description
+  >Cantidad de reintentos de validación varietal. El batch deja de reintentar al alcanzar Configuracion_Varietal__mdt.Max_Reintentos_Validacion__c.</description>
+    <inlineHelpText>Reintentos de validación (trigo varietal).</inlineHelpText>
+    <label>Reintentos de validación</label>
+    <precision>2</precision>
+    <required>false</required>
+    <scale>0</scale>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>
