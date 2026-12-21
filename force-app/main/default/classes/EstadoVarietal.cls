@@ -39,12 +39,9 @@ public inherited sharing class EstadoVarietal {
     ORIGEN_SEMILLA_PRE_BASICA
   };
 
-  // Compra HT: solo estas etapas.
+  // Compra HT: solo Cobrada (las demás etapas no suman, SE-428).
   public static final Set<String> ETAPAS_CREDITO_COMPRA = new Set<String>{
-    'Cobrada',
-    'Acreditada',
-    'Reacreditada',
-    'Recibida'
+    'Cobrada'
   };
 
   private static Decimal umbralCache;
