@@ -188,6 +188,12 @@ public class BatchErrorHelper {
       mail.setSubject(subject);
       mail.setPlainTextBody(body);
       mail.setSaveAsActivity(false);
+
+      Id remitenteId = getRemitenteId();
+      if (remitenteId != null) {
+        mail.setOrgWideEmailAddressId(remitenteId);
+      }
+
       if (!Test.isRunningTest()) {
         Messaging.sendEmail(new List<Messaging.SingleEmailMessage>{ mail });
       }
@@ -197,6 +203,20 @@ public class BatchErrorHelper {
 
     sentEmails++;
     return true;
+  }
+
+  /**
+   * Remitente (org-wide email address) de los correos de error de batch:
+   * productoytecnologia@sembraevolucion.com.ar
+   */
+  private static Id getRemitenteId() {
+    List<OrgWideEmailAddress> remitente = [
+      SELECT Id
+      FROM OrgWideEmailAddress
+      WHERE Address = 'productoytecnologia@sembraevolucion.com.ar'
+      LIMIT 1
+    ];
+    return remitente.isEmpty() ? null : remitente[0].Id;
   }
 
   public static List<String> getErrors(
