@@ -268,9 +268,9 @@ public with sharing class CuentaGranariaVarietalValidator {
 
   /**
    * Libera un camión en 'Con error definitivo' (acción Reprocesar de Operaciones).
-   * Registra quién lo liberó, cuándo y el error anterior; resetea el contador de
-   * reintentos y re-valida. Si los datos quedaron bien pasa a 'A procesar'; si
-   * no, vuelve a 'Con error definitivo'.
+   * Registra quién lo liberó, cuándo y el error anterior, y re-valida. Si los
+   * datos quedaron bien pasa a 'A procesar'; si no, vuelve a 'Con error definitivo'.
+   * No toca el contador de reintentos (ese es del flujo transitorio, SE-375).
    */
   @AuraEnabled
   public static void reprocesar(Id recordId) {
@@ -279,7 +279,6 @@ public with sharing class CuentaGranariaVarietalValidator {
         Id,
         Estado__c,
         Resultado__c,
-        Reintentos_Validacion__c,
         Codigo_de_Muestra__c,
         CUIT_Titular__c,
         Cuit_Destinatario__c,
@@ -301,7 +300,6 @@ public with sharing class CuentaGranariaVarietalValidator {
     movimiento.Error_Anterior__c = movimiento.Resultado__c;
     movimiento.Reprocesado_Por__c = UserInfo.getUserId();
     movimiento.Fecha_Reproceso__c = Datetime.now();
-    movimiento.Reintentos_Validacion__c = 0;
 
     validate(new List<Movimiento_BolsaTech__c>{ movimiento });
     update movimiento;
