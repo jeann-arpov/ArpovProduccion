@@ -24,6 +24,9 @@
                             <value>Movimiento_BolsaTech__c.Validar</value>
                         </valueListItems>
                         <valueListItems>
+                            <value>Movimiento_BolsaTech__c.Reprocesar</value>
+                        </valueListItems>
+                        <valueListItems>
                             <value>PrintableView</value>
                         </valueListItems>
                         <valueListItems>
