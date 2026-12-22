@@ -3,7 +3,7 @@
     <fullName>Estado__c</fullName>
     <label>Estado</label>
     <required>false</required>
-    <trackHistory>false</trackHistory>
+    <trackHistory>true</trackHistory>
     <trackTrending>false</trackTrending>
     <type>Picklist</type>
     <valueSet>
