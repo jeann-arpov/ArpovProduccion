@@ -13,6 +13,7 @@
         <field>Movimiento_BolsaTech__c.CTG__c</field>
     </columns>
     <filter>
+        <booleanFilter>1 AND (2 OR 3)</booleanFilter>
         <criteriaItems>
             <column>Movimiento_BolsaTech__c.Cultivo_Varietal__c</column>
             <columnToColumn>false</columnToColumn>
@@ -26,6 +27,13 @@
             <isUnlocked>true</isUnlocked>
             <operator>equals</operator>
             <value>Con error</value>
+        </criteriaItems>
+        <criteriaItems>
+            <column>Movimiento_BolsaTech__c.Estado__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>true</isUnlocked>
+            <operator>equals</operator>
+            <value>Con error definitivo</value>
         </criteriaItems>
     </filter>
     <format>Summary</format>

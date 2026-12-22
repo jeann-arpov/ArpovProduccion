@@ -117,7 +117,7 @@ private class CuentaGranariaVarietalValidatorTest {
   }
 
   /**
-   * Suma de porcentajes > 100 debe dejar el camión 'Con error' reportando MD-11.
+   * Suma de porcentajes > 100 debe dejar el camión 'Con error definitivo' reportando MD-11.
    */
   @isTest
   static void testSumaMayorA100QuedaConError() {
@@ -133,7 +133,7 @@ private class CuentaGranariaVarietalValidatorTest {
     );
     Test.stopTest();
 
-    System.assertEquals('Con error', mbt.Estado__c);
+    System.assertEquals('Con error definitivo', mbt.Estado__c);
     System.assert(
       mbt.Resultado__c != null && mbt.Resultado__c.contains('MD-11'),
       'Debe reportar MD-11: ' + mbt.Resultado__c
@@ -215,7 +215,7 @@ private class CuentaGranariaVarietalValidatorTest {
   }
 
   /**
-   * Cultivar inexistente debe dejar el camión 'Con error' reportando el cultivar
+   * Cultivar inexistente debe dejar el camión 'Con error definitivo' reportando el cultivar
    * y el código de muestra.
    */
   @isTest
@@ -241,7 +241,7 @@ private class CuentaGranariaVarietalValidatorTest {
     );
     Test.stopTest();
 
-    System.assertEquals('Con error', mbt.Estado__c);
+    System.assertEquals('Con error definitivo', mbt.Estado__c);
     System.assert(
       mbt.Resultado__c.contains('Cultivar no encontrado'),
       'Debe reportar cultivar no encontrado: ' + mbt.Resultado__c

@@ -109,7 +109,12 @@ public with sharing class CuentaGranariaVarietalValidator {
     Map<Id, List<Detalle_Variedad_MBT__c>> lineasPorMbt = new Map<Id, List<Detalle_Variedad_MBT__c>>();
     Set<String> cultivares = new Set<String>();
     for (Detalle_Variedad_MBT__c linea : [
-      SELECT Id, Movimiento_BolsaTech__c, Variedad__c, Cultivar__c, Porcentaje_Varietal__c
+      SELECT
+        Id,
+        Movimiento_BolsaTech__c,
+        Variedad__c,
+        Cultivar__c,
+        Porcentaje_Varietal__c
       FROM Detalle_Variedad_MBT__c
       WHERE Movimiento_BolsaTech__c IN :mbtIds
     ]) {
@@ -135,7 +140,9 @@ public with sharing class CuentaGranariaVarietalValidator {
         WHERE Sembra_Evolucion__c = TRUE AND Cultivar_Inase__c IN :cultivares
       ]) {
         String clave =
-          (v.Cultivo__r.Name != null ? v.Cultivo__r.Name.trim().toUpperCase() : '') +
+          (v.Cultivo__r.Name != null
+            ? v.Cultivo__r.Name.trim().toUpperCase()
+            : '') +
           '|' +
           v.Cultivar_Inase__c.trim().toUpperCase();
         variedadPorClave.put(clave, v.Id);
@@ -163,11 +170,14 @@ public with sharing class CuentaGranariaVarietalValidator {
           if (String.isBlank(l.Cultivar__c)) {
             errors.add(
               'Cultivar vacío en línea varietal (muestra: ' +
-              m.Codigo_de_Muestra__c +
-              ')'
+                m.Codigo_de_Muestra__c +
+                ')'
             );
           } else {
-            String clave = cultivoMbt + '|' + l.Cultivar__c.trim().toUpperCase();
+            String clave =
+              cultivoMbt +
+              '|' +
+              l.Cultivar__c.trim().toUpperCase();
             Id variedadId = variedadPorClave.get(clave);
             if (variedadId != null) {
               l.Variedad__c = variedadId;
@@ -177,10 +187,10 @@ public with sharing class CuentaGranariaVarietalValidator {
             } else {
               errors.add(
                 'Cultivar no encontrado en el catálogo: ' +
-                l.Cultivar__c +
-                ' (muestra: ' +
-                m.Codigo_de_Muestra__c +
-                ')'
+                  l.Cultivar__c +
+                  ' (muestra: ' +
+                  m.Codigo_de_Muestra__c +
+                  ')'
               );
             }
           }
@@ -200,12 +210,14 @@ public with sharing class CuentaGranariaVarietalValidator {
         // MD-11: la suma de porcentajes no debe superar el tope configurado
         if (sumaMaxima != null && suma > sumaMaxima) {
           errors.add(
-            'La suma de porcentajes supera el tope de ' + sumaMaxima + '% (MD-11)'
+            'La suma de porcentajes supera el tope de ' +
+              sumaMaxima +
+              '% (MD-11)'
           );
         }
       }
 
-      m.Estado__c = errors.isEmpty() ? 'A procesar' : 'Con error';
+      m.Estado__c = errors.isEmpty() ? 'A procesar' : 'Con error definitivo';
       m.Resultado__c = errors.isEmpty()
         ? 'OK'
         : String.join(errors, ',').abbreviate(255);
@@ -242,12 +254,54 @@ public with sharing class CuentaGranariaVarietalValidator {
 
     if (
       movimiento.Estado__c != 'Creado' &&
-      movimiento.Estado__c != 'Con error'
+      movimiento.Estado__c != 'Con error' &&
+      movimiento.Estado__c != 'Con error definitivo'
     ) {
       throw new AuraHandledException(
         'El movimiento no se puede validar en el estado actual.'
       );
     }
+
+    validate(new List<Movimiento_BolsaTech__c>{ movimiento });
+    update movimiento;
+  }
+
+  /**
+   * Libera un camión en 'Con error definitivo' (acción Reprocesar de Operaciones).
+   * Registra quién lo liberó, cuándo y el error anterior; resetea el contador de
+   * reintentos y re-valida. Si los datos quedaron bien pasa a 'A procesar'; si
+   * no, vuelve a 'Con error definitivo'.
+   */
+  @AuraEnabled
+  public static void reprocesar(Id recordId) {
+    Movimiento_BolsaTech__c movimiento = [
+      SELECT
+        Id,
+        Estado__c,
+        Resultado__c,
+        Reintentos_Validacion__c,
+        Codigo_de_Muestra__c,
+        CUIT_Titular__c,
+        Cuit_Destinatario__c,
+        Peso_Neto__c,
+        Fecha_de_Analisis__c,
+        Cultivo__c,
+        Tecnologia__c,
+        CTG__c
+      FROM Movimiento_BolsaTech__c
+      WHERE Id = :recordId
+    ];
+
+    if (movimiento.Estado__c != 'Con error definitivo') {
+      throw new AuraHandledException(
+        'Solo se puede reprocesar un camión en "Con error definitivo".'
+      );
+    }
+
+    movimiento.Error_Anterior__c = movimiento.Resultado__c;
+    movimiento.Reprocesado_Por__c = UserInfo.getUserId();
+    movimiento.Fecha_Reproceso__c = Datetime.now();
+    movimiento.Reintentos_Validacion__c = 0;
 
     validate(new List<Movimiento_BolsaTech__c>{ movimiento });
     update movimiento;

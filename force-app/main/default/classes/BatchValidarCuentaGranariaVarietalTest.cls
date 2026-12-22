@@ -1,6 +1,8 @@
 /**
  * Test del batch de validación varietal (BatchValidarCuentaGranariaVarietal):
- * un camión varietal 'Creado' con líneas válidas debe quedar 'A procesar'.
+ * un camión varietal 'Creado' con líneas válidas debe quedar 'A procesar', y los
+ * errores de dato quedan en 'Con error definitivo' (sin reintentos). Cubre la
+ * liberación vía CuentaGranariaVarietalValidator.reprocesar().
  */
 @isTest
 private class BatchValidarCuentaGranariaVarietalTest {
@@ -110,11 +112,11 @@ private class BatchValidarCuentaGranariaVarietalTest {
   }
 
   @isTest
-  static void incrementaReintentoCuandoSigueConError() {
+  static void errorDatoQuedaEnDefinitivoSinReintento() {
     Account productor = [SELECT Id, N_CUIT__c FROM Account LIMIT 1];
 
     Movimiento_BolsaTech__c mbt = new Movimiento_BolsaTech__c(
-      Estado__c = 'Con error',
+      Estado__c = 'Creado',
       No_Debitar__c = false,
       Peso_Neto__c = 100000,
       Cultivo__c = 'TRIGO',
@@ -127,7 +129,7 @@ private class BatchValidarCuentaGranariaVarietalTest {
       Cuit_Destinatario__c = productor.N_CUIT__c
     );
     insert mbt;
-    // Sin líneas varietales → queda 'Con error'.
+    // Sin líneas varietales → error de dato → 'Con error definitivo'.
 
     Test.startTest();
     BatchValidarCuentaGranariaVarietal batch = new BatchValidarCuentaGranariaVarietal();
@@ -139,11 +141,11 @@ private class BatchValidarCuentaGranariaVarietalTest {
       FROM Movimiento_BolsaTech__c
       WHERE Id = :mbt.Id
     ];
-    System.assertEquals('Con error', despues.Estado__c);
+    System.assertEquals('Con error definitivo', despues.Estado__c);
     System.assertEquals(
-      1,
+      0,
       despues.Reintentos_Validacion__c,
-      'Debe incrementar a 1 al ser un reintento: ' + despues.Resultado__c
+      'Los errores de dato no se reintentan: ' + despues.Resultado__c
     );
     System.assert(
       despues.Resultado__c.contains('Sin líneas varietales'),
@@ -152,8 +154,14 @@ private class BatchValidarCuentaGranariaVarietalTest {
   }
 
   @isTest
-  static void noIncrementaReintentoEnValidacionInicial() {
+  static void reprocesarLiberaDefinitivo() {
     Account productor = [SELECT Id, N_CUIT__c FROM Account LIMIT 1];
+    Variedad__c variedad = [
+      SELECT Id, Cultivar_Inase__c
+      FROM Variedad__c
+      WHERE Name = 'CATALPA'
+      LIMIT 1
+    ];
 
     Movimiento_BolsaTech__c mbt = new Movimiento_BolsaTech__c(
       Estado__c = 'Creado',
@@ -162,31 +170,55 @@ private class BatchValidarCuentaGranariaVarietalTest {
       Cultivo__c = 'TRIGO',
       Cosecha__c = String.valueOf(Date.today().year()),
       Tecnologia__c = 'RR1/RR2 - BT/Convencional',
-      CTG__c = 'CTG-RET-002',
-      Codigo_de_Muestra__c = 'MUESTRA-RET-002',
+      CTG__c = 'CTG-REP-001',
+      Codigo_de_Muestra__c = 'MUESTRA-REP-001',
       Fecha_de_Analisis__c = '2026-10-01',
       CUIT_Titular__c = productor.N_CUIT__c,
       Cuit_Destinatario__c = productor.N_CUIT__c
     );
     insert mbt;
-    // Sin líneas → falla en la validación inicial, pero NO es un reintento.
 
-    Test.startTest();
+    // Primero queda en definitivo (sin líneas).
     BatchValidarCuentaGranariaVarietal batch = new BatchValidarCuentaGranariaVarietal();
     batch.execute(null, new List<Movimiento_BolsaTech__c>{ mbt });
-    Test.stopTest();
 
-    Movimiento_BolsaTech__c despues = [
-      SELECT Estado__c, Reintentos_Validacion__c
+    Movimiento_BolsaTech__c conError = [
+      SELECT Estado__c
       FROM Movimiento_BolsaTech__c
       WHERE Id = :mbt.Id
     ];
-    System.assertEquals('Con error', despues.Estado__c);
-    System.assertEquals(
-      0,
-      despues.Reintentos_Validacion__c,
-      'La validación inicial no debe contar como reintento.'
+    System.assertEquals('Con error definitivo', conError.Estado__c);
+
+    // Operaciones corrige el dato (agrega la línea) y reprocesa.
+    insert new Detalle_Variedad_MBT__c(
+      Movimiento_BolsaTech__c = mbt.Id,
+      Cultivar__c = variedad.Cultivar_Inase__c,
+      Porcentaje_Varietal__c = 100,
+      Clave_Linea__c = mbt.Id + '|' + variedad.Cultivar_Inase__c
     );
+
+    Test.startTest();
+    CuentaGranariaVarietalValidator.reprocesar(mbt.Id);
+    Test.stopTest();
+
+    Movimiento_BolsaTech__c reprocesado = [
+      SELECT
+        Estado__c,
+        Reintentos_Validacion__c,
+        Error_Anterior__c,
+        Reprocesado_Por__c,
+        Fecha_Reproceso__c
+      FROM Movimiento_BolsaTech__c
+      WHERE Id = :mbt.Id
+    ];
+    System.assertEquals('A procesar', reprocesado.Estado__c);
+    System.assertEquals(0, reprocesado.Reintentos_Validacion__c);
+    System.assert(
+      reprocesado.Error_Anterior__c.contains('Sin líneas varietales'),
+      reprocesado.Error_Anterior__c
+    );
+    System.assertNotEquals(null, reprocesado.Reprocesado_Por__c);
+    System.assertNotEquals(null, reprocesado.Fecha_Reproceso__c);
   }
 
   @isTest
@@ -199,12 +231,34 @@ private class BatchValidarCuentaGranariaVarietalTest {
   }
 
   @isTest
-  static void startFiltraPorReintentos() {
+  static void startFiltraPorReintentosYMulticultivo() {
     BatchValidarCuentaGranariaVarietal batch = new BatchValidarCuentaGranariaVarietal();
     String query = batch.start(null).getQuery();
     System.assert(
       query.contains('Reintentos_Validacion__c'),
       'El filtro de reintentos debe estar en el query: ' + query
+    );
+    System.assert(
+      query.toUpperCase().contains('CULTIVO__C IN'),
+      'El filtro debe resolver los cultivos varietales por configuración: ' +
+      query
+    );
+  }
+
+  @isTest
+  static void cultivosVarietalesDesdeConfiguracion() {
+    List<String> cultivos = EstadoVarietal.getCultivosVarietales();
+    System.assert(
+      cultivos.contains('TRIGO'),
+      'TRIGO debe ser varietal: ' + cultivos
+    );
+    System.assert(
+      EstadoVarietal.esCultivoVarietal('trigo'),
+      'Debe ser case-insensitive'
+    );
+    System.assert(
+      !EstadoVarietal.esCultivoVarietal('SOJA'),
+      'SOJA no es varietal'
     );
   }
 }

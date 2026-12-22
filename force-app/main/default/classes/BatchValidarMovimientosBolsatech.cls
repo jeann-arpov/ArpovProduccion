@@ -2,6 +2,7 @@ public class BatchValidarMovimientosBolsatech implements Database.Batchable<sObj
   List<String> errors = new List<String>();
 
   public Database.QueryLocator start(Database.BatchableContext BC) {
+    List<String> cultivosVarietales = EstadoVarietal.getCultivosVarietales();
     return Database.getQueryLocator(
       [
         SELECT
@@ -17,7 +18,7 @@ public class BatchValidarMovimientosBolsatech implements Database.Batchable<sObj
         FROM Movimiento_BolsaTech__c
         WHERE
           Estado__c IN ('Creado', 'Con error')
-          AND Cultivo_Varietal__c = FALSE
+          AND Cultivo__c NOT IN :cultivosVarietales
       ]
     );
   }

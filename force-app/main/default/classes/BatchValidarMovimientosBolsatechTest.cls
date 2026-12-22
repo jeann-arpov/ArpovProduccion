@@ -10,12 +10,12 @@ public class BatchValidarMovimientosBolsatechTest {
   }
 
   @isTest
-  static void startExcluyeTrigo() {
+  static void startExcluyeVarietales() {
     BatchValidarMovimientosBolsatech batch = new BatchValidarMovimientosBolsatech();
     String query = batch.start(null).getQuery();
     System.assert(
-      query.toUpperCase().contains('CULTIVO_VARIETAL__C = FALSE'),
-      'El batch de soja debe excluir el trigo varietal: ' + query
+      query.toUpperCase().contains('CULTIVO__C NOT IN'),
+      'El batch de soja debe excluir los cultivos varietales: ' + query
     );
   }
 }

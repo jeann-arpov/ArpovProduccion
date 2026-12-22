@@ -16,8 +16,18 @@
     </filters>
     <filters>
         <field>Estado__c</field>
-        <operation>equals</operation>
-        <value>Con error</value>
+        <operation>notEqual</operation>
+        <value>Procesado</value>
+    </filters>
+    <filters>
+        <field>Estado__c</field>
+        <operation>notEqual</operation>
+        <value>A procesar</value>
+    </filters>
+    <filters>
+        <field>Estado__c</field>
+        <operation>notEqual</operation>
+        <value>Creado</value>
     </filters>
     <label>Trigo con error</label>
 </ListView>

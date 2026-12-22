@@ -152,4 +152,35 @@ public inherited sharing class EstadoVarietal {
     }
     return false;
   }
+
+  /**
+   * Cultivos varietales configurados en Configuracion_Varietal__mdt
+   * (coma-separado, p. ej. "TRIGO,CEBADA"). SE-376 / SE-390: multicultivo.
+   */
+  public static List<String> getCultivosVarietales() {
+    Set<String> cultivos = new Set<String>();
+    for (
+      Configuracion_Varietal__mdt cfg : Configuracion_Varietal__mdt.getAll()
+        .values()
+    ) {
+      if (String.isNotBlank(cfg.Cultivos_Varietales__c)) {
+        for (String cultivo : cfg.Cultivos_Varietales__c.split(',')) {
+          if (String.isNotBlank(cultivo)) {
+            cultivos.add(cultivo.trim().toUpperCase());
+          }
+        }
+      }
+    }
+    return new List<String>(cultivos);
+  }
+
+  /**
+   * Indica si el nombre de cultivo es varietal según la configuración.
+   */
+  public static Boolean esCultivoVarietal(String cultivo) {
+    if (String.isBlank(cultivo)) {
+      return false;
+    }
+    return getCultivosVarietales().contains(cultivo.trim().toUpperCase());
+  }
 }
