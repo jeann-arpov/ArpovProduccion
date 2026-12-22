@@ -35,6 +35,8 @@ public class BatchValidarCuentaGranariaVarietal implements Database.Batchable<SO
           Cultivo__c,
           Tecnologia__c,
           CTG__c,
+          Estado__c,
+          Resultado__c,
           Ingesta__r.Nombre_Archivo__c,
           Reintentos_Validacion__c
         FROM Movimiento_BolsaTech__c
@@ -107,7 +109,8 @@ public class BatchValidarCuentaGranariaVarietal implements Database.Batchable<SO
           detalleErrores.size() +
           ' MBT con error (' +
           Date.today().format() +
-          ')'
+          ')',
+        BatchErrorHelper.getDestinatariosErroresVarietal()
       );
     }
 
