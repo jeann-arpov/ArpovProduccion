@@ -87,9 +87,34 @@
                 </rightValue>
             </conditions>
             <connector>
-                <targetReference>Validacion_Datos_Factura</targetReference>
+                <targetReference>Validacion_positiva</targetReference>
             </connector>
             <label>Factura</label>
+        </rules>
+    </decisions>
+    <decisions>
+        <name>Validacion_positiva</name>
+        <label>Validacion positiva?</label>
+        <locationX>182</locationX>
+        <locationY>512</locationY>
+        <defaultConnector>
+            <targetReference>Screen_Error_Validacion</targetReference>
+        </defaultConnector>
+        <defaultConnectorLabel>NO</defaultConnectorLabel>
+        <rules>
+            <name>Validacion_SI</name>
+            <conditionLogic>and</conditionLogic>
+            <conditions>
+                <leftValueReference>Buscar_Oportunidad.Compra_HT__r.Resultado_Validacion_Analista__c</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue>
+                    <stringValue>Positiva</stringValue>
+                </rightValue>
+            </conditions>
+            <connector>
+                <targetReference>Validacion_Datos_Factura</targetReference>
+            </connector>
+            <label>SI</label>
         </rules>
     </decisions>
     <environments>Default</environments>
@@ -1328,6 +1353,31 @@
             </visibilityRule>
         </fields>
         <nextOrFinishButtonLabel>Siguiente</nextOrFinishButtonLabel>
+        <showFooter>true</showFooter>
+        <showHeader>false</showHeader>
+    </screens>
+    <screens>
+        <name>Screen_Error_Validacion</name>
+        <label>Screen Error Validacion</label>
+        <locationX>578</locationX>
+        <locationY>458</locationY>
+        <allowBack>false</allowBack>
+        <allowFinish>true</allowFinish>
+        <allowPause>false</allowPause>
+        <fields>
+            <name>Error_validacion</name>
+            <fieldText>&lt;p style=&quot;text-align: center;&quot;&gt;&lt;strong style=&quot;font-size: 16px; color: rgb(0, 0, 0);&quot;&gt;No se puede cargar la factura hasta que la Compra HT tenga validación Positiva.&lt;/strong&gt;&lt;/p&gt;</fieldText>
+            <fieldType>DisplayText</fieldType>
+            <styleProperties>
+                <verticalAlignment>
+                    <stringValue>top</stringValue>
+                </verticalAlignment>
+                <width>
+                    <stringValue>12</stringValue>
+                </width>
+            </styleProperties>
+        </fields>
+        <nextOrFinishButtonLabel>Finalizar</nextOrFinishButtonLabel>
         <showFooter>true</showFooter>
         <showHeader>false</showHeader>
     </screens>

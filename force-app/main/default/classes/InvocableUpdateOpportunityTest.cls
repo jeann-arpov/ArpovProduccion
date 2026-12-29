@@ -76,6 +76,16 @@ private class InvocableUpdateOpportunityTest {
         CrearVentaController.saveItem(venta.id, info, acc.id, cultivo.Id);
         CrearVentaController.saveItem(venta.id, info, acc.id, cultivo.Id);
 
+        Compra_HT__c compra = new Compra_HT__c(
+            Lista_de_Precios__c = Test.getStandardPricebookId(),
+            Cuenta_Productor__c = acc.Id,
+            Estado__c = 'Pendiente de Facturación',
+            Oportunidad__c = opp.Id,
+            Resultado_Validacion_Analista__c = 'Positiva'
+        );
+        insert compra;
+        opp.Compra_HT__c = compra.Id;
+        update opp;
     }
 
     @isTest
@@ -111,5 +121,35 @@ private class InvocableUpdateOpportunityTest {
                                      FROM Movimientos__c WHERE Oportunidad__c = :opp.Id];
         System.assertEquals(1, movs.size());
         System.assertEquals('A-1234-12345678', movs[0].Comprobante__c);
+    }
+
+    @isTest
+    static void testUpdateOpportunityBloqueaValidacionPendiente() {
+        Opportunity opp = [SELECT Id, Compra_HT__c FROM Opportunity LIMIT 1];
+        update new Compra_HT__c(
+            Id = opp.Compra_HT__c,
+            Resultado_Validacion_Analista__c = 'Pendiente de Validación'
+        );
+
+        InvocableUpdateOpportunity.Request req = new InvocableUpdateOpportunity.Request();
+        req.recordId = opp.Id;
+        req.fechaEmision = Date.today();
+        req.numComprobante = 'A-1234-12345678';
+
+        Test.startTest();
+        List<InvocableUpdateOpportunity.Response> responses = InvocableUpdateOpportunity.updateOpportunity(
+            new List<InvocableUpdateOpportunity.Request>{ req }
+        );
+        Test.stopTest();
+
+        System.assertEquals(Label.VENTAHT_No_Subir_Factura_Validacion, responses[0].resultado);
+        Opportunity updatedOpp = [
+            SELECT StageName, N_de_Comprobante__c
+            FROM Opportunity
+            WHERE Id = :opp.Id
+        ];
+        System.assertEquals('Pendiente de Facturación', updatedOpp.StageName);
+        System.assertEquals(null, updatedOpp.N_de_Comprobante__c);
+        System.assertEquals(0, [SELECT COUNT() FROM Movimientos__c WHERE Oportunidad__c = :opp.Id]);
     }
 }

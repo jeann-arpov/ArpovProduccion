@@ -258,6 +258,7 @@ public class CrearVentaControllerTest {
 
   @IsTest
   static void testUpdateOpportunitySuccess() {
+    Test_TestUtils.disableFlows();
     Account cuenta = Test_TestUtils.crearObtentor();
     Cultivo__c cultivo = Test_TestUtils.crearCultivo('Cultivo Test', 75);
     Venta_HT__c venta = CrearVentaController.createVenta(
@@ -273,6 +274,20 @@ public class CrearVentaControllerTest {
       CloseDate = Date.today()
     );
     insert opp;
+
+    Compra_HT__c compra = new Compra_HT__c(
+      Lista_de_Precios__c = Test.getStandardPricebookId(),
+      Cuenta_Productor__c = cuenta.Id,
+      Estado__c = 'Pendiente de Facturación',
+      Oportunidad__c = opp.Id,
+      Venta_HT__c = venta.Id,
+      Resultado_Validacion_Analista__c = 'Positiva'
+    );
+    insert compra;
+    venta.Compra_HT__c = compra.Id;
+    update venta;
+    opp.Compra_HT__c = compra.Id;
+    update opp;
 
     Test.startTest();
     CrearVentaController.updateOpportunity(
@@ -348,6 +363,62 @@ public class CrearVentaControllerTest {
       'Se esperaba una excepción para venta Facturada'
     );
     Test.stopTest();
+  }
+
+  @IsTest
+  static void testUpdateOpportunityBloqueaValidacionPendiente() {
+    Test_TestUtils.disableFlows();
+    Account cuenta = Test_TestUtils.crearObtentor();
+    Cultivo__c cultivo = Test_TestUtils.crearCultivo('Cultivo Test', 75);
+    Venta_HT__c venta = CrearVentaController.createVenta(
+      cuenta.id,
+      cuenta,
+      cultivo.Id
+    );
+
+    Opportunity opp = new Opportunity(
+      Name = 'OportunidadTest',
+      AccountId = cuenta.Id,
+      StageName = 'Prospecting',
+      CloseDate = Date.today()
+    );
+    insert opp;
+
+    Compra_HT__c compra = new Compra_HT__c(
+      Lista_de_Precios__c = Test.getStandardPricebookId(),
+      Cuenta_Productor__c = cuenta.Id,
+      Estado__c = 'Pendiente de Facturación',
+      Oportunidad__c = opp.Id,
+      Venta_HT__c = venta.Id,
+      Resultado_Validacion_Analista__c = 'Pendiente de Validación'
+    );
+    insert compra;
+    venta.Compra_HT__c = compra.Id;
+    update venta;
+    opp.Compra_HT__c = compra.Id;
+    update opp;
+
+    Test.startTest();
+    Boolean exceptionThrown = false;
+    try {
+      CrearVentaController.updateOpportunity(
+        venta.Id,
+        Date.today(),
+        'C-0001-34567654'
+      );
+    } catch (AuraHandledException e) {
+      exceptionThrown = true;
+    }
+    Test.stopTest();
+
+    System.assert(exceptionThrown, 'Se esperaba una excepción si la Compra HT no está Positiva');
+    Opportunity oppActualizada = [
+      SELECT StageName, N_de_Comprobante__c
+      FROM Opportunity
+      WHERE Id = :opp.Id
+    ];
+    System.assertEquals('Prospecting', oppActualizada.StageName);
+    System.assertEquals(null, oppActualizada.N_de_Comprobante__c);
   }
 
   // ------- COBERTURA ADICIONAL ---------

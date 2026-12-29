@@ -94,9 +94,34 @@
                 </rightValue>
             </conditions>
             <connector>
-                <targetReference>Validacion_Datos_Factura</targetReference>
+                <targetReference>Validacion_positiva</targetReference>
             </connector>
             <label>Factura</label>
+        </rules>
+    </decisions>
+    <decisions>
+        <name>Validacion_positiva</name>
+        <label>Validacion positiva?</label>
+        <locationX>182</locationX>
+        <locationY>512</locationY>
+        <defaultConnector>
+            <targetReference>Screen_Error_Validacion</targetReference>
+        </defaultConnector>
+        <defaultConnectorLabel>NO</defaultConnectorLabel>
+        <rules>
+            <name>Validacion_SI</name>
+            <conditionLogic>and</conditionLogic>
+            <conditions>
+                <leftValueReference>Buscar_Oportunidad.Compra_HT__r.Resultado_Validacion_Analista__c</leftValueReference>
+                <operator>EqualTo</operator>
+                <rightValue>
+                    <stringValue>Positiva</stringValue>
+                </rightValue>
+            </conditions>
+            <connector>
+                <targetReference>Validacion_Datos_Factura</targetReference>
+            </connector>
+            <label>SI</label>
         </rules>
     </decisions>
     <description>V1: Carga datos en Opp para modelo de Facturación Mixta (solo obtentores CYO con Opp PV)
@@ -104,7 +129,8 @@ V2: Se actualiza la fecha de pedido de facturación a &gt;= que la fecha de crea
 V3: Se actualiza campo fecha facturacion en validacion fecha recibo
 V4: Se agrega Confirmación de Pago
 V5: Se agrega la etapa Cancelada para evitar carga de datos.
-V6: Se Realizan Ajustes para precargar Datos</description>
+V6: Se Realizan Ajustes para precargar Datos
+V7: La carga de factura exige que la Compra HT tenga validación Positiva.</description>
     <environments>Default</environments>
     <formulas>
         <name>fechaHoy</name>
@@ -1341,6 +1367,31 @@ V6: Se Realizan Ajustes para precargar Datos</description>
             </visibilityRule>
         </fields>
         <nextOrFinishButtonLabel>Siguiente</nextOrFinishButtonLabel>
+        <showFooter>true</showFooter>
+        <showHeader>false</showHeader>
+    </screens>
+    <screens>
+        <name>Screen_Error_Validacion</name>
+        <label>Screen Error Validacion</label>
+        <locationX>578</locationX>
+        <locationY>458</locationY>
+        <allowBack>false</allowBack>
+        <allowFinish>true</allowFinish>
+        <allowPause>false</allowPause>
+        <fields>
+            <name>Error_validacion</name>
+            <fieldText>&lt;p style=&quot;text-align: center;&quot;&gt;&lt;strong style=&quot;font-size: 16px; color: rgb(0, 0, 0);&quot;&gt;No se puede cargar la factura hasta que la Compra HT tenga validación Positiva.&lt;/strong&gt;&lt;/p&gt;</fieldText>
+            <fieldType>DisplayText</fieldType>
+            <styleProperties>
+                <verticalAlignment>
+                    <stringValue>top</stringValue>
+                </verticalAlignment>
+                <width>
+                    <stringValue>12</stringValue>
+                </width>
+            </styleProperties>
+        </fields>
+        <nextOrFinishButtonLabel>Finalizar</nextOrFinishButtonLabel>
         <showFooter>true</showFooter>
         <showHeader>false</showHeader>
     </screens>

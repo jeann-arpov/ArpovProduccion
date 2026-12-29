@@ -278,6 +278,7 @@ private class UtilsVentaHtTest {
             Obtentor__c = obtentorValido.Id
         );
         insert venta;
+        vincularCompra(venta, obtentorValido.Id, 'Positiva');
 
         Test.startTest();
         System.runAs(cortevaUser) {
@@ -329,6 +330,8 @@ private class UtilsVentaHtTest {
             Obtentor__c = obtentorNoValido.Id
         );
         insert new List<Venta_HT__c>{ ventaValida, ventaInvalida };
+        vincularCompra(ventaValida, obtentorValido.Id, 'Positiva');
+        vincularCompra(ventaInvalida, obtentorNoValido.Id, 'Positiva');
 
         Test.startTest();
         System.runAs(cortevaUser) {
@@ -341,6 +344,43 @@ private class UtilsVentaHtTest {
             System.assertEquals(false, result.get(ventaInvalida.Id), 'Venta con CUIT no válido debe retornar false');
         }
         Test.stopTest();
+    }
+
+    @isTest
+    static void getAccountFromUserByVentaValidacionPendienteRetornaFalse() {
+        User cortevaUser = [SELECT Id FROM User WHERE Alias = 'tuser1' LIMIT 1];
+        Account cuentaComercio = [SELECT Id FROM Account WHERE Name = 'Test Account' LIMIT 1];
+        Account obtentorValido = [SELECT Id FROM Account WHERE Name = 'Parent Test Account' LIMIT 1];
+
+        Venta_HT__c venta = new Venta_HT__c(
+            Name = 'Venta Validacion Pendiente',
+            Estado__c = 'Pendiente de Facturación',
+            Comercio__c = cuentaComercio.Id,
+            Obtentor__c = obtentorValido.Id
+        );
+        insert venta;
+        vincularCompra(venta, obtentorValido.Id, 'Pendiente de Validación');
+
+        Test.startTest();
+        System.runAs(cortevaUser) {
+            Boolean result = UtilsVentaHt.getAccountFromUserByVenta(venta.Id);
+            System.assertEquals(false, result, 'Sin validación Positiva no debe mostrar el botón de factura');
+        }
+        Test.stopTest();
+    }
+
+    private static void vincularCompra(Venta_HT__c venta, Id productorId, String resultadoValidacion) {
+        Test_TestUtils.disableFlows();
+        Compra_HT__c compra = new Compra_HT__c(
+            Lista_de_Precios__c = Test.getStandardPricebookId(),
+            Cuenta_Productor__c = productorId,
+            Estado__c = 'Pendiente de Facturación',
+            Venta_HT__c = venta.Id,
+            Resultado_Validacion_Analista__c = resultadoValidacion
+        );
+        insert compra;
+        venta.Compra_HT__c = compra.Id;
+        update venta;
     }
 
     @isTest
