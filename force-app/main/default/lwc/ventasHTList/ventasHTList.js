@@ -581,7 +581,7 @@ export default class VentasHTList extends NavigationMixin(LightningElement) {
                 this.dispatchEvent(
                 new ShowToastEvent({
                     title: 'error',
-                    message: `Error al guardar la factura`,
+                    message: error?.body?.message || error?.message || 'Error al guardar la factura',
                     variant: 'error'
                 })
             );

@@ -18,7 +18,13 @@ public with sharing class InvocableUpdateOpportunity {
         @InvocableMethod(label='Update Opportunity' description='Update Opportunity')
         public static List<Response> updateOpportunity(List<Request> requests){
         List<Response> responses = new List<Response>();
-        Opportunity opp = [select id,AccountId,Total_Comprobante__c,CloseDate from Opportunity where Id =: requests[0].recordId LIMIT 1];
+        Opportunity opp = [select id,AccountId,Total_Comprobante__c,CloseDate,Compra_HT__r.Resultado_Validacion_Analista__c from Opportunity where Id =: requests[0].recordId LIMIT 1];
+        if (opp.Compra_HT__r == null || opp.Compra_HT__r.Resultado_Validacion_Analista__c != 'Positiva') {
+            Response resp = new Response();
+            resp.resultado = Label.VENTAHT_No_Subir_Factura_Validacion;
+            responses.add(resp);
+            return responses;
+        }
         Decimal TipoCambio = !Test.isRunningTest() ? [Select Tipo_de_Cambio__c from OpportunityLineItem where OpportunityId =: opp.Id limit 1].Tipo_de_Cambio__c : 1300.00;
         Decimal total;
       

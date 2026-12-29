@@ -1149,11 +1149,14 @@ export default class CrearVenta2 extends CompraVentaMixin(LightningElement) {
         );
         this.isLoading = false;
       })
-      .catch(() => {
+      .catch((error) => {
         this.dispatchEvent(
           new ShowToastEvent({
             title: "error",
-            message: "Error al guardar la factura",
+            message:
+              error?.body?.message ||
+              error?.message ||
+              "Error al guardar la factura",
             variant: "error"
           })
         );

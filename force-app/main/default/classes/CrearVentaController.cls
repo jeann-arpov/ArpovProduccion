@@ -1009,7 +1009,7 @@ public without sharing class CrearVentaController extends ApexErrorHandler {
     String numComprobante
   ) {
     Venta_HT__c venta = [
-      SELECT Id, Estado__c, Es_NC__c
+      SELECT Id, Estado__c, Es_NC__c, Compra_HT__r.Resultado_Validacion_Analista__c
       FROM Venta_HT__c
       WHERE Id = :recordId
       LIMIT 1
@@ -1018,6 +1018,12 @@ public without sharing class CrearVentaController extends ApexErrorHandler {
       throw new AuraHandledException(
         Label.VENTAHT_No_Subir_Factura_Estado + ' ' + venta.Estado__c + '.'
       );
+    }
+    if (
+      venta.Compra_HT__r == null ||
+      venta.Compra_HT__r.Resultado_Validacion_Analista__c != 'Positiva'
+    ) {
+      throw new AuraHandledException(Label.VENTAHT_No_Subir_Factura_Validacion);
     }
 
     String tipoMovimiento = venta.Es_NC__c == true ? 'NC' : 'FC';

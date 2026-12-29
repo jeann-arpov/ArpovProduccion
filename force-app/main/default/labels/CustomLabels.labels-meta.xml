@@ -1080,6 +1080,14 @@
         <value>No se puede subir factura para una venta en estado</value>
     </labels>
     <labels>
+        <fullName>VENTAHT_No_Subir_Factura_Validacion</fullName>
+        <categories>CrearVenta</categories>
+        <language>es</language>
+        <protected>false</protected>
+        <shortDescription>Bloquea la carga de factura si la Compra HT no está validada Positiva</shortDescription>
+        <value>No se puede subir la factura hasta que la Compra HT tenga validación Positiva.</value>
+    </labels>
+    <labels>
         <fullName>VENTAHT_VentaId_Requerido</fullName>
         <categories>CrearVenta</categories>
         <language>es</language>

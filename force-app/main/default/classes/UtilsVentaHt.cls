@@ -71,13 +71,16 @@ public without sharing class UtilsVentaHt {
             }
 
             Venta_HT__c venta = [
-                SELECT Obtentor__r.N_CUIT__c, Estado__c
+                SELECT Obtentor__r.N_CUIT__c, Estado__c, Compra_HT__r.Resultado_Validacion_Analista__c
                 FROM Venta_HT__c
                 WHERE Id = :ventaId
                 LIMIT 1
             ];
 
             if (venta.Estado__c == 'Pagada' || venta.Estado__c == 'Facturada') {
+                return false;
+            }
+            if (!compraValidadaPositiva(venta)) {
                 return false;
             }
 
@@ -129,11 +132,15 @@ public without sharing class UtilsVentaHt {
             }
 
             for (Venta_HT__c venta : [
-                SELECT Id, Obtentor__r.N_CUIT__c, Estado__c
+                SELECT Id, Obtentor__r.N_CUIT__c, Estado__c, Compra_HT__r.Resultado_Validacion_Analista__c
                 FROM Venta_HT__c
                 WHERE Id IN :result.keySet()
             ]) {
                 if (venta.Estado__c == 'Pagada' || venta.Estado__c == 'Facturada') {
+                    result.put(venta.Id, false);
+                    continue;
+                }
+                if (!compraValidadaPositiva(venta)) {
                     result.put(venta.Id, false);
                     continue;
                 }
@@ -146,6 +153,11 @@ public without sharing class UtilsVentaHt {
         } catch (Exception e) {
             throw new AuraHandledException(e.getMessage());
         }
+    }
+
+    private static Boolean compraValidadaPositiva(Venta_HT__c venta) {
+        return venta.Compra_HT__r != null
+            && venta.Compra_HT__r.Resultado_Validacion_Analista__c == 'Positiva';
     }
 
     public static String normalizeCuit(String value) {
